@@ -6,6 +6,8 @@ export interface SaleRecord {
   totalSold: number;
   // The admin marked this day's seller pay as paid.
   payPaid: boolean;
+  // false: a day with no Pago (created while the company had worker pay off).
+  payEnabled: boolean;
   createdAt: string;
   date: string;
   userId: string;
@@ -34,6 +36,7 @@ export interface DailyRecordRow {
   workRecordId: string;
   totalSold: number;
   payPaid: boolean;
+  payEnabled: boolean;
   createdAt: string;
   date: string;
   userId: string;

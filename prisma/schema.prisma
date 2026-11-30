@@ -58,6 +58,10 @@ model Company {
   id             String            @id @default(auto()) @map("_id") @db.ObjectId
   name           String
   isActive       Boolean           @default(true)
+  // Whether sellers get a daily Pago (unset on older companies = on). Off for
+  // owner-run companies (e.g. husband and wife working themselves); snapshotted on
+  // each new record as payEnabled.
+  payWorkers     Boolean?          @default(true)
   users          User[]
   workRecords    DailyWorkRecord[]
   productPrices  ProductPrice[]
@@ -127,6 +131,9 @@ model DailyWorkRecord {
   milkUnitCost       Float     @default(0)
   // When the admin marked this day's seller pay as paid; null = not paid yet.
   payPaidAt          DateTime?
+  // The company's payWorkers when the record was created, never changed after: false
+  // = this day has no Pago. Unset or null (older records) = paid.
+  payEnabled         Boolean?  @default(true)
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 

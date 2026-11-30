@@ -56,6 +56,7 @@ const record = (overrides: Partial<SaleRecord>): SaleRecord => ({
   id: "r1",
   workRecordId: "wr1",
   payPaid: false,
+  payEnabled: true,
   totalSold: 8,
   createdAt: "2026-10-27T10:00:00.000Z",
   date: "2026-10-27",
@@ -234,6 +235,16 @@ describe("getDailyRecordsData", () => {
     expect(prismaMock.dailyWorkRecord.findMany.mock.calls[0][0].where).toEqual({ companyId: "c1" });
     const paidByUser = Object.fromEntries(data.dailyRecords.map((r) => [r.userId, r.payPaid]));
     expect(paidByUser).toEqual({ u1: true, u2: false });
+  });
+
+  it("has no pay only on records created with worker pay off (older records are paid)", async () => {
+    prismaMock.dailyWorkRecord.findMany.mockResolvedValue([
+      { ...MOCK_WORK_RECORDS[0], payEnabled: false },
+      { ...MOCK_WORK_RECORDS[1], payEnabled: null },
+    ]);
+    const data = await getDailyRecordsData("c1");
+    const payByUser = Object.fromEntries(data.dailyRecords.map((r) => [r.userId, r.payEnabled]));
+    expect(payByUser).toEqual({ u1: false, u2: true });
   });
 
   it("builds one row per user per day from every work record", async () => {

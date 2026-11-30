@@ -8,6 +8,7 @@ import { formatBusinessDateKey } from "@/lib/dates";
 import { getCurrentProductPrices } from "@/lib/money/product-prices";
 import { repeatLastGrainDay } from "@/lib/repeat-grain-day";
 import { NOT_SETTLED } from "@/lib/pay-advance-filters";
+import { PAY_ENABLED, PAY_NOT_PAID } from "@/lib/pay-filters";
 import { DATE_KEY, firstIssue, OBJECT_ID, objectIdSchema } from "@/lib/validation";
 import type { ActionState } from "@/types/actions";
 
@@ -134,6 +135,9 @@ export async function createDailyWorkRecord(
     // admin has them set to right now — a later change never rewrites this record's
     // revenue or Neto.
     const prices = await getCurrentProductPrices(access.companyId);
+    // Worker pay on or off is snapshotted too: turning it off later never removes a
+    // day's Pago, and turning it on never adds one to a day created without.
+    const company = await prisma.company.findUnique({ where: { id: access.companyId }, select: { payWorkers: true } });
 
     await prisma.dailyWorkRecord.create({
       data: {
@@ -151,6 +155,7 @@ export async function createDailyWorkRecord(
         yogurtSalePrice: prices.YOGURT.salePrice,
         quesoPurchaseCost: prices.QUESO.purchaseCost,
         yogurtPurchaseCost: prices.YOGURT.purchaseCost,
+        payEnabled: company?.payWorkers !== false,
       },
     });
 
@@ -257,6 +262,9 @@ export async function setRecordPayPaid(recordId: string, paid: boolean): Promise
     if (!existing || existing.companyId !== access.companyId) {
       return { success: false, error: "Record not found." };
     }
+    if (existing.payEnabled === false) {
+      return { success: false, error: "This day has no pay." };
+    }
 
     await prisma.dailyWorkRecord.update({
       where: { id: existing.id },
@@ -291,8 +299,7 @@ export async function payAllPendingForSeller(userId: string): Promise<ActionStat
 
     const paidAt = new Date();
     await prisma.dailyWorkRecord.updateMany({
-      // Unpaid days usually have no payPaidAt at all (unset), not null.
-      where: { companyId: access.companyId, userId, OR: [{ payPaidAt: null }, { payPaidAt: { isSet: false } }] },
+      where: { companyId: access.companyId, userId, AND: [PAY_NOT_PAID, PAY_ENABLED] },
       data: { payPaidAt: paidAt },
     });
     await prisma.payAdvance.updateMany({
@@ -319,7 +326,7 @@ export async function undoLastPayment(userId: string): Promise<ActionState> {
     }
 
     const owed = await prisma.dailyWorkRecord.count({
-      where: { companyId: access.companyId, userId, OR: [{ payPaidAt: null }, { payPaidAt: { isSet: false } }] },
+      where: { companyId: access.companyId, userId, AND: [PAY_NOT_PAID, PAY_ENABLED] },
     });
     if (owed > 0) {
       return { success: false, error: "Pay what's owed first." };

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { NetProfitLine } from "@/components/sale-records/NetProfitLine";
 import { formatCurrency } from "@/lib/money/pricing";
-import { netProfitAfterPay, sellerPay } from "@/lib/money/seller-pay";
+import { sellerPay } from "@/lib/money/seller-pay";
 import type { TranslateFn } from "@/lib/i18n/translations";
 
 interface UserCellProps {
@@ -13,6 +13,8 @@ interface UserCellProps {
   netProfit: number | null;
   // Whether the viewer may see this row's Pago (admins: every row; sellers: their own).
   showPay: boolean;
+  // false: a day with no Pago (the company had worker pay off): no Pago line at all.
+  payEnabled: boolean;
   // The admin marked this day's pay as paid: green "Pagado", otherwise amber "Por cobrar".
   payPaid: boolean;
   // Admins: the clickable status pill that marks the pay as paid / not paid (replaces
@@ -27,18 +29,26 @@ interface UserCellProps {
 // tooltip / screen-reader text). Without it: the name, then just the "Pago" line.
 // Callers use it for every signed-in viewer on every row (admins get the subtraction,
 // sellers the name and, on their own rows, the Pago).
-export function UserCell({ name, totalSold, netProfit, showPay, payPaid, payToggle, t }: UserCellProps) {
+export function UserCell({ name, totalSold, netProfit, showPay, payEnabled, payPaid, payToggle, t }: UserCellProps) {
   const pay = sellerPay(totalSold);
   if (netProfit === null) {
     return (
       <>
         {name}
-        {showPay ? <SellerPayBadge amount={pay} paid={payPaid} t={t} /> : null}
+        {showPay && payEnabled ? <SellerPayBadge amount={pay} paid={payPaid} t={t} /> : null}
       </>
     );
   }
+  if (!payEnabled) {
+    return (
+      <div>
+        <NetProfitLine amount={netProfit} t={t} />
+        <div className="min-w-0">{name}</div>
+      </div>
+    );
+  }
 
-  const result = netProfitAfterPay(netProfit, totalSold);
+  const result = netProfit - pay;
   return (
     <div>
       <NetProfitLine amount={netProfit} t={t} />

@@ -15,6 +15,9 @@ const { authMock, prismaMock, revalidatePathMock } = vi.hoisted(() => ({
     user: {
       findUnique: vi.fn(),
     },
+    company: {
+      findUnique: vi.fn(),
+    },
     productPrice: {
       findUnique: vi.fn(),
     },
@@ -73,6 +76,8 @@ beforeEach(() => {
   prismaMock.stockPurchase.findFirst.mockResolvedValue(null);
   // No pending advances unless a test says so.
   prismaMock.payAdvance.count.mockResolvedValue(0);
+  // Worker pay on, as for every company by default.
+  prismaMock.company.findUnique.mockResolvedValue({ payWorkers: true });
 });
 
 describe("createDailyWorkRecord", () => {
@@ -149,6 +154,7 @@ describe("createDailyWorkRecord", () => {
         yogurtSalePrice: 33,
         quesoPurchaseCost: 0,
         yogurtPurchaseCost: 0,
+        payEnabled: true,
       },
     });
     expect(revalidatePathMock).toHaveBeenCalledWith("/dashboard");
@@ -485,6 +491,17 @@ describe("deleteDailyWorkRecord", () => {
   });
 });
 
+describe("createDailyWorkRecord with worker pay off", () => {
+  it("creates the record with no pay, from the company's switch", async () => {
+    authMock.mockResolvedValue(SESSION);
+    prismaMock.dailyWorkRecord.findUnique.mockResolvedValue(null);
+    prismaMock.company.findUnique.mockResolvedValue({ payWorkers: false });
+    expect(await createDailyWorkRecord({ success: false }, formData(VALID_FIELDS))).toEqual({ success: true });
+    expect(prismaMock.company.findUnique).toHaveBeenCalledWith({ where: { id: "c1" }, select: { payWorkers: true } });
+    expect(prismaMock.dailyWorkRecord.create).toHaveBeenCalledWith({ data: expect.objectContaining({ payEnabled: false }) });
+  });
+});
+
 describe("setRecordPayPaid", () => {
   it("rejects a non-admin session without touching the database", async () => {
     authMock.mockResolvedValue(SESSION);
@@ -498,6 +515,13 @@ describe("setRecordPayPaid", () => {
     prismaMock.dailyWorkRecord.findUnique.mockResolvedValue(null);
     const result = await setRecordPayPaid("missing", true);
     expect(result).toEqual({ success: false, error: "Record not found." });
+    expect(prismaMock.dailyWorkRecord.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a day with no pay", async () => {
+    authMock.mockResolvedValue(ADMIN_SESSION);
+    prismaMock.dailyWorkRecord.findUnique.mockResolvedValue({ companyId: "c1", id: "ee0000000000000000000001", payEnabled: false });
+    expect(await setRecordPayPaid("ee0000000000000000000001", true)).toEqual({ success: false, error: "This day has no pay." });
     expect(prismaMock.dailyWorkRecord.update).not.toHaveBeenCalled();
   });
 
@@ -547,7 +571,8 @@ describe("payAllPendingForSeller", () => {
     expect(call.where).toEqual({
       companyId: "c1",
       userId: SELLER_ID,
-      OR: [{ payPaidAt: null }, { payPaidAt: { isSet: false } }],
+      // Days with no pay (worker pay was off) are never marked paid.
+      AND: [{ OR: [{ payPaidAt: null }, { payPaidAt: { isSet: false } }] }, { OR: [{ payEnabled: true }, { payEnabled: null }, { payEnabled: { isSet: false } }] }],
     });
     // One timestamp for every day, so the whole payment can be undone together.
     expect(call.data).toEqual({ payPaidAt: expect.any(Date) });
@@ -577,7 +602,7 @@ describe("undoLastPayment", () => {
     prismaMock.dailyWorkRecord.count.mockResolvedValue(2);
     expect(await undoLastPayment(SELLER_ID)).toEqual({ success: false, error: "Pay what's owed first." });
     expect(prismaMock.dailyWorkRecord.count).toHaveBeenCalledWith({
-      where: { companyId: "c1", userId: SELLER_ID, OR: [{ payPaidAt: null }, { payPaidAt: { isSet: false } }] },
+      where: { companyId: "c1", userId: SELLER_ID, AND: [{ OR: [{ payPaidAt: null }, { payPaidAt: { isSet: false } }] }, { OR: [{ payEnabled: true }, { payEnabled: null }, { payEnabled: { isSet: false } }] }] },
     });
     expect(prismaMock.dailyWorkRecord.updateMany).not.toHaveBeenCalled();
   });

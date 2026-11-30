@@ -20,10 +20,26 @@ export function sellerPay(totalSold: number): number {
   return SELLER_BASE_PAY + lowSteps * SELLER_PAY_STEP_AMOUNT + highSteps * SELLER_HIGH_TIER_STEP_AMOUNT;
 }
 
+// A sale record as far as pay goes. payEnabled is false only on records created while
+// the company had worker pay off (owner-run); missing means paid.
+export interface PayableRecord {
+  totalSold: number;
+  payEnabled?: boolean | null;
+}
+
+export function hasPay(record: { payEnabled?: boolean | null }): boolean {
+  return record.payEnabled !== false;
+}
+
+// The record's Pago: sellerPay of its Total venta, or 0 on a day with no pay.
+export function recordPay(record: PayableRecord): number {
+  return hasPay(record) ? sellerPay(record.totalSold) : 0;
+}
+
 // Neto minus the seller's pay for the same record, as written under the
 // seller's name ("1.368 − 180 = 1.188").
-export function netProfitAfterPay(netProfit: number, totalSold: number): number {
-  return netProfit - sellerPay(totalSold);
+export function netProfitAfterPay(netProfit: number, record: PayableRecord): number {
+  return netProfit - recordPay(record);
 }
 
 export interface PayTotal {
@@ -31,9 +47,14 @@ export interface PayTotal {
   days: number;
 }
 
-// A seller's pay over every day they worked, paid or not.
-export function totalSellerPay(records: { userId: string; totalSold: number }[], userId: string): PayTotal {
-  const own = records.filter((r) => r.userId === userId);
+interface SellerPayRecord extends PayableRecord {
+  userId: string;
+  payPaid: boolean;
+}
+
+// A seller's pay over every day they worked, paid or not (days with no pay left out).
+export function totalSellerPay(records: Omit<SellerPayRecord, "payPaid">[], userId: string): PayTotal {
+  const own = records.filter((r) => r.userId === userId && hasPay(r));
   return {
     amount: own.reduce((sum, r) => sum + sellerPay(r.totalSold), 0),
     days: own.length,
@@ -43,10 +64,10 @@ export function totalSellerPay(records: { userId: string; totalSold: number }[],
 // A seller's pay still owed: the sum of Pago over their records the admin hasn't
 // marked as paid yet.
 export function pendingSellerPay(
-  records: { userId: string; totalSold: number; payPaid: boolean }[],
+  records: SellerPayRecord[],
   userId: string,
 ): PayTotal {
-  const unpaid = records.filter((r) => r.userId === userId && !r.payPaid);
+  const unpaid = records.filter((r) => r.userId === userId && hasPay(r) && !r.payPaid);
   return {
     amount: unpaid.reduce((sum, r) => sum + sellerPay(r.totalSold), 0),
     days: unpaid.length,
@@ -56,10 +77,10 @@ export function pendingSellerPay(
 // A seller's pay already collected: the sum of Pago over their records the admin
 // marked as paid.
 export function paidSellerPay(
-  records: { userId: string; totalSold: number; payPaid: boolean }[],
+  records: SellerPayRecord[],
   userId: string,
 ): PayTotal {
-  const paid = records.filter((r) => r.userId === userId && r.payPaid);
+  const paid = records.filter((r) => r.userId === userId && hasPay(r) && r.payPaid);
   return {
     amount: paid.reduce((sum, r) => sum + sellerPay(r.totalSold), 0),
     days: paid.length,
@@ -73,11 +94,8 @@ export interface SellerPending extends PayTotal {
   lastPayment: PayTotal | null;
 }
 
-interface PendingInput {
-  userId: string;
+interface PendingInput extends SellerPayRecord {
   userName: string;
-  totalSold: number;
-  payPaid: boolean;
   payPaidAt?: Date | null;
 }
 
@@ -89,6 +107,7 @@ export function pendingPayBySeller(records: PendingInput[]): SellerPending[] {
   for (const r of records) {
     const entry = bySeller.get(r.userId) ?? { userId: r.userId, userName: r.userName, amount: 0, days: 0, lastPayment: null };
     bySeller.set(r.userId, entry);
+    if (!hasPay(r)) continue;
     if (!r.payPaid) {
       entry.amount += sellerPay(r.totalSold);
       entry.days += 1;
@@ -107,4 +126,36 @@ export function pendingPayBySeller(records: PendingInput[]): SellerPending[] {
     entry.lastPayment.days += 1;
   }
   return [...bySeller.values()].sort((a, b) => b.amount - a.amount || a.userName.localeCompare(b.userName));
+}
+
+// The pay rules as shown on Mi cuenta (admins), read from the same constants as
+// sellerPay so the page can't drift from what's actually paid.
+export interface SellerPayRules {
+  basePay: number;
+  baseThreshold: number;
+  highThreshold: number;
+  stepSales: number;
+  stepAmount: number;
+  highStepAmount: number;
+}
+
+export const SELLER_PAY_RULES: SellerPayRules = {
+  basePay: SELLER_BASE_PAY,
+  baseThreshold: SELLER_BASE_PAY_THRESHOLD,
+  highThreshold: SELLER_HIGH_TIER_THRESHOLD,
+  stepSales: SELLER_PAY_STEP_SALES,
+  stepAmount: SELLER_PAY_STEP_AMOUNT,
+  highStepAmount: SELLER_HIGH_TIER_STEP_AMOUNT,
+};
+
+// Sample Total venta figures around each threshold and rounding edge.
+export const SELLER_PAY_EXAMPLE_SALES = [2000, 2549, 2550, 3000, 3500] as const;
+
+export interface SellerPayExample {
+  totalSold: number;
+  pay: number;
+}
+
+export function sellerPayExamples(sales: readonly number[] = SELLER_PAY_EXAMPLE_SALES): SellerPayExample[] {
+  return sales.map((totalSold) => ({ totalSold, pay: sellerPay(totalSold) }));
 }

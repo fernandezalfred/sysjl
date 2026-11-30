@@ -46,7 +46,7 @@ Rules:
 | `/`             | Everyone        | Public product landing page for distribution companies: hero with a panel preview (made-up figures), features, roles (admin, sub-admin, seller), how it works, sign-in call to action |
 | `/login`        | Everyone        | Sign in                                                                                                     |
 | `/dashboard`    | Signed in       | Sales by User charts (day, week, month), Sale Records table with create / edit / delete, Prices & Costs (admin) at the bottom                                     |
-| `/account`      | Signed in       | Change own password                                                                                         |
+| `/account`      | Signed in       | Change own password; admins also see the worker pay rules and the company's "Pagar a los trabajadores" switch |
 | `/notes`        | Signed in       | Private notes (only the author sees them) with a checklist of tasks (done ones struck through; a note with every task done shows as Completada): search, colors, pin, create / edit / delete |
 | `/admin/users`  | Admin (`USERS`) | The company's users: search, create, edit, deactivate; admins and their permissions by the super admin only |
 | `/admin/companies` | Super admin  | Every company with its sellers, admins, and last 30 days' records and net profit after pay (Neto − Pago); create, rename, deactivate, open            |
@@ -84,7 +84,7 @@ The business day for purchases is computed in Bolivia time (`America/La_Paz`).
 | Ganador (daily winner)         | Highest "Total vendidos más no vendidos" of the day; needs 2+ records that day; ties share; margin = gap to the runner-up |
 | Perdedor (loser)               | Everyone below the day's winner: Leche y Mote cell in red; admins see the gap to the winner as a negative amount ("-Bs 120") |
 | Neto (admin)                  | Queso/Yogurt sold × (sale price − purchase cost) + Leche y Mote − the record's Milk liters × price per liter − an even share of that day's grains |
-| Pago (seller pay)              | Bs 150 up to 2500 of Total venta; +10 per 100 from 2500 to 3000; +20 per 100 above 3000 (amount over 2500 rounded to the nearest 100) |
+| Pago (seller pay)              | Bs 150 up to 2500 of Total venta; +10 per 100 from 2500 to 3000; +20 per 100 above 3000 (amount over 2500 rounded to the nearest 100); 0 on a record created while the company had worker pay off |
 | Neto − Pago (admin)           | shown under the seller's name; display only                                                                               |
 
 The day header shows the day's total of Neto − Pago over all its records (admins). Amounts are displayed in whole bolivianos. Each seller's grain share and Neto are calculated rounded to whole bolivianos; stored values keep their cents.
@@ -93,10 +93,10 @@ The logic lives in `src/lib/daily-records.ts` (rows, winner), `src/lib/money/rev
 
 ## 7. Data Model (`prisma/schema.prisma`)
 
-- **Company** — name, `isActive`.
+- **Company** — name, `isActive`, `payWorkers` (worker pay on/off; unset = on).
 - **User** — name, email (unique across the app), bcrypt hash, role, `companyId` (null only for the super admin), `permissions` (admins), `isActive`.
 - Every **DailyWorkRecord**, **ProductPrice** and **StockPurchase** has the `companyId` of its company.
-- **DailyWorkRecord** — one per user per day: Queso/Yogurt taken and left, `totalSold`, Milk liters and price per liter (`milkLiters`, `milkUnitCost`), snapshotted sale prices and purchase costs (`quesoPurchaseCost`, `yogurtPurchaseCost`; null on older records), `payPaidAt` (when the admin marked the pay as paid) (every day paid by one "Pagar todo" shares it, so the last payment can be undone). A new record is dated today; editing one can move it to another day (never a future one, nor a day that seller already has a record for).
+- **DailyWorkRecord** — one per user per day: Queso/Yogurt taken and left, `totalSold`, Milk liters and price per liter (`milkLiters`, `milkUnitCost`), snapshotted sale prices and purchase costs (`quesoPurchaseCost`, `yogurtPurchaseCost`; null on older records), `payEnabled` (the company's `payWorkers` when the record was created, never changed; false = no Pago; unset on older records = paid), `payPaidAt` (when the admin marked the pay as paid) (every day paid by one "Pagar todo" shares it, so the last payment can be undone). A new record is dated today; editing one can move it to another day (never a future one, nor a day that seller already has a record for).
 - **ProductPrice** — one row per company and priced product (Queso, Yogurt): current sale price and purchase cost, updated in place (no history).
 - **PayAdvance** — money an admin gave a seller ahead of their pay: seller (`userId`), day, amount (whole Bs), description, who entered it (`createdById`); added, listed and edited from the "Por pagar" dropdown; `settledAt` (paid off together with the seller's days by "Pagar de N días", which always takes the listed advances off; the same instant as those days' `payPaidAt`, so "Deshacer último pago" brings it back to the list).
 - **Note** — a user's private note on `/notes`: `companyId`, `userId`, title (≤ 120), text (≤ 5000), `items` (embedded checklist `NoteItem`: id, text ≤ 300, done; up to 100), `color` (`NoteColor`), `pinned`; needs a title, text or a task. Ticking a task or pinning keeps `updatedAt`.

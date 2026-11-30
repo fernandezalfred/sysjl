@@ -12,6 +12,7 @@ function day(userId: string, date: string, createdAt: string, values: { queso: n
     workRecordId: `${userId}-${date}`,
     totalSold: 500,
     payPaid: false,
+    payEnabled: true,
     createdAt,
     date,
     userId,

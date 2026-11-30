@@ -1,5 +1,5 @@
 import { bucketKey, type Granularity } from "@/lib/date-buckets";
-import { sellerPay } from "@/lib/money/seller-pay";
+import { recordPay } from "@/lib/money/seller-pay";
 import { recordAdjustedRevenue, type GrainsDeductions, type UnitCosts } from "@/lib/money/revenue";
 import type { DailyRecordRow } from "@/types/daily-records";
 
@@ -24,7 +24,7 @@ export interface EqualDaysComparison {
 
 // A record's Neto − Pago, the figure under the seller's name in Sale Records.
 function recordResult(row: DailyRecordRow, unitCosts: UnitCosts, deductions: GrainsDeductions): number {
-  return recordAdjustedRevenue(row, unitCosts, deductions) - sellerPay(row.totalSold);
+  return recordAdjustedRevenue(row, unitCosts, deductions) - recordPay(row);
 }
 
 // Sellers compared over the same number of days worked, so a bonus goes to whoever
@@ -112,7 +112,7 @@ export function buildPeriodTotals(
   const bySeller = new Map<string, PeriodTotals["bySeller"][number]>();
   for (const r of rows) {
     if (period !== null && bucketKey(r.date, granularity) !== period) continue;
-    const pay = sellerPay(r.totalSold);
+    const pay = recordPay(r);
     const result = recordResult(r, unitCosts, deductions);
     totals.records += 1;
     totals.pay += pay;

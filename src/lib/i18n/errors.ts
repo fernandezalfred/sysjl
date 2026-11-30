@@ -39,6 +39,7 @@ const ERROR_KEYS: Record<string, DictionaryKey> = {
   "Unit cost must be 0 or more.": "error.unitCostMin",
   "Quantity must be at least 1.": "error.quantityMin",
   "Record not found.": "error.recordNotFound",
+  "This day has no pay.": "error.dayHasNoPay",
   "Stock purchase not found.": "error.purchaseNotFound",
   "Select a user.": "error.selectUser",
   "User not found.": "error.userNotFound",

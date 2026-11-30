@@ -71,7 +71,7 @@ export function ChangePasswordForm({ email, locale }: ChangePasswordFormProps) {
     <form
       ref={formRef}
       onSubmit={handleSubmit}
-      className="flex max-w-md flex-col gap-3 rounded-lg border border-foreground/10 p-4"
+      className="flex w-full max-w-md flex-col gap-3 rounded-lg border border-foreground/10 p-4"
     >
       <h2 className="text-sm font-medium">{t("account.passwordHeading")}</h2>
       {/* Disabled: users can't change their own email, and a disabled field is never submitted. */}

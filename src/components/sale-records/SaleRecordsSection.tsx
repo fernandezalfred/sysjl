@@ -216,6 +216,7 @@ export function SaleRecordsSection({
                           totalSold={row.totalSold}
                           netProfit={netProfitOf(row)}
                           showPay={canSeePay(row)}
+                          payEnabled={row.payEnabled}
                           payPaid={row.payPaid}
                           payToggle={isAdmin ? <PayPaidToggle row={row} t={t} /> : undefined}
                           t={t}
@@ -286,6 +287,7 @@ export function SaleRecordsSection({
                         totalSold={row.totalSold}
                         netProfit={netProfitOf(row)}
                         showPay={canSeePay(row)}
+                        payEnabled={row.payEnabled}
                         payPaid={row.payPaid}
                         payToggle={isAdmin ? <PayPaidToggle row={row} t={t} /> : undefined}
                         t={t}

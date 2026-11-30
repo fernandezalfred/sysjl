@@ -4,7 +4,10 @@ import {
   paidSellerPay,
   pendingPayBySeller,
   pendingSellerPay,
+  recordPay,
+  SELLER_PAY_RULES,
   sellerPay,
+  sellerPayExamples,
   totalSellerPay,
 } from "@/lib/money/seller-pay";
 
@@ -35,12 +38,45 @@ describe("sellerPay", () => {
 
 describe("netProfitAfterPay", () => {
   it("subtracts the seller pay for the record's Total venta from its net profit", () => {
-    expect(netProfitAfterPay(1368, 2827)).toBe(1188);
-    expect(netProfitAfterPay(1000, 2500)).toBe(850);
+    expect(netProfitAfterPay(1368, { totalSold: 2827 })).toBe(1188);
+    expect(netProfitAfterPay(1000, { totalSold: 2500, payEnabled: true })).toBe(850);
   });
 
   it("can go negative when the pay exceeds the net profit", () => {
-    expect(netProfitAfterPay(100, 1800)).toBe(-50);
+    expect(netProfitAfterPay(100, { totalSold: 1800 })).toBe(-50);
+  });
+
+  it("subtracts nothing on a day with no pay", () => {
+    expect(netProfitAfterPay(1368, { totalSold: 2827, payEnabled: false })).toBe(1368);
+  });
+});
+
+describe("recordPay", () => {
+  it("is the tiered pay, or 0 on a day with no pay", () => {
+    expect(recordPay({ totalSold: 3000 })).toBe(200);
+    expect(recordPay({ totalSold: 3000, payEnabled: false })).toBe(0);
+  });
+});
+
+describe("days with no pay", () => {
+  const records = [
+    { userId: "u1", totalSold: 2500, payPaid: false },
+    { userId: "u1", totalSold: 3000, payPaid: false, payEnabled: false },
+    { userId: "u1", totalSold: 2600, payPaid: true },
+    { userId: "u1", totalSold: 2600, payPaid: true, payEnabled: false },
+  ];
+
+  it("are left out of earned, pending and paid totals", () => {
+    expect(totalSellerPay(records, "u1")).toEqual({ amount: 310, days: 2 });
+    expect(pendingSellerPay(records, "u1")).toEqual({ amount: 150, days: 1 });
+    expect(paidSellerPay(records, "u1")).toEqual({ amount: 160, days: 1 });
+  });
+
+  it("are never owed in the admin's list, which still lists the seller", () => {
+    const list = pendingPayBySeller([
+      { userId: "u2", userName: "Ana", totalSold: 3000, payPaid: false, payEnabled: false },
+    ]);
+    expect(list).toEqual([{ userId: "u2", userName: "Ana", amount: 0, days: 0, lastPayment: null }]);
   });
 });
 
@@ -129,5 +165,31 @@ describe("pendingPayBySeller", () => {
     expect(pendingPayBySeller(records)).toEqual([
       { userId: "u1", userName: "Raul", amount: 150, days: 1, lastPayment: { amount: 150 + 170, days: 2 } },
     ]);
+  });
+});
+
+describe("SELLER_PAY_RULES", () => {
+  it("matches the tiers sellerPay applies", () => {
+    const r = SELLER_PAY_RULES;
+    expect(sellerPay(r.baseThreshold)).toBe(r.basePay);
+    expect(sellerPay(r.baseThreshold + r.stepSales)).toBe(r.basePay + r.stepAmount);
+    const atHigh = sellerPay(r.highThreshold);
+    expect(sellerPay(r.highThreshold + r.stepSales)).toBe(atHigh + r.highStepAmount);
+  });
+});
+
+describe("sellerPayExamples", () => {
+  it("pairs each sample with its pay", () => {
+    expect(sellerPayExamples()).toEqual([
+      { totalSold: 2000, pay: 150 },
+      { totalSold: 2549, pay: 150 },
+      { totalSold: 2550, pay: 160 },
+      { totalSold: 3000, pay: 200 },
+      { totalSold: 3500, pay: 300 },
+    ]);
+  });
+
+  it("takes other samples", () => {
+    expect(sellerPayExamples([2600])).toEqual([{ totalSold: 2600, pay: 160 }]);
   });
 });

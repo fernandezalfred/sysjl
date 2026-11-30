@@ -66,9 +66,9 @@ async function PanelContent({ children }: { children: ReactNode }) {
 async function getSellerPayTotals(userId: string): Promise<SellerPayTotals> {
   const rows = await prisma.dailyWorkRecord.findMany({
     where: { userId },
-    select: { totalSold: true, payPaidAt: true },
+    select: { totalSold: true, payPaidAt: true, payEnabled: true },
   });
-  const records = rows.map((r) => ({ userId, totalSold: r.totalSold, payPaid: Boolean(r.payPaidAt) }));
+  const records = rows.map((r) => ({ userId, totalSold: r.totalSold, payPaid: Boolean(r.payPaidAt), payEnabled: r.payEnabled }));
   return {
     earned: totalSellerPay(records, userId),
     paid: paidSellerPay(records, userId),
@@ -80,10 +80,10 @@ async function getSellerPayTotals(userId: string): Promise<SellerPayTotals> {
 async function getPendingPayBySeller(companyId: string): Promise<SellerPending[]> {
   const rows = await prisma.dailyWorkRecord.findMany({
     where: { companyId },
-    select: { userId: true, totalSold: true, payPaidAt: true, user: { select: { name: true } } },
+    select: { userId: true, totalSold: true, payPaidAt: true, payEnabled: true, user: { select: { name: true } } },
   });
   return pendingPayBySeller(
-    rows.map((r) => ({ userId: r.userId, userName: r.user.name, totalSold: r.totalSold, payPaid: Boolean(r.payPaidAt), payPaidAt: r.payPaidAt })),
+    rows.map((r) => ({ userId: r.userId, userName: r.user.name, totalSold: r.totalSold, payPaid: Boolean(r.payPaidAt), payPaidAt: r.payPaidAt, payEnabled: r.payEnabled })),
   );
 }
 

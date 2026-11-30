@@ -79,7 +79,7 @@ export function buildNetProfitAfterPayByDate(
   const result: Record<string, number> = {};
   for (const row of rows) {
     const netProfit = recordAdjustedRevenue(row, unitCosts, deductions);
-    result[row.date] = (result[row.date] ?? 0) + netProfitAfterPay(netProfit, row.totalSold);
+    result[row.date] = (result[row.date] ?? 0) + netProfitAfterPay(netProfit, row);
   }
   return result;
 }
