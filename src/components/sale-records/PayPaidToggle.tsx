@@ -4,7 +4,7 @@ import { useTransition } from "react";
 import { setRecordPayPaid } from "@/actions/daily-work-records";
 import { formatShortDate } from "@/lib/dates";
 import { formatCurrency } from "@/lib/money/pricing";
-import { sellerPay } from "@/lib/money/seller-pay";
+import { recordPay } from "@/lib/money/seller-pay";
 import { localizeError } from "@/lib/i18n/errors";
 import { confirmAlert, errorAlert, successToast } from "@/lib/alerts";
 import type { TranslateFn } from "@/lib/i18n/translations";
@@ -23,7 +23,7 @@ export function PayPaidToggle({ row, t }: PayPaidToggleProps) {
   async function handleClick() {
     const vars = {
       name: row.userName,
-      amount: formatCurrency(sellerPay(row.totalSold)),
+      amount: formatCurrency(recordPay(row)),
       date: formatShortDate(row.date, t),
     };
     const markPaid = !row.payPaid;

@@ -1,3 +1,5 @@
+import type { SellerPayRules } from "@/lib/money/seller-pay";
+
 export type ProductCode = "QUESO" | "YOGURT";
 
 export interface SaleRecord {
@@ -8,6 +10,8 @@ export interface SaleRecord {
   payPaid: boolean;
   // false: a day with no Pago (created while the company had worker pay off).
   payEnabled: boolean;
+  // The pay rules snapshotted on the record; null on older records (defaults).
+  payRules: SellerPayRules | null;
   createdAt: string;
   date: string;
   userId: string;
@@ -37,6 +41,7 @@ export interface DailyRecordRow {
   totalSold: number;
   payPaid: boolean;
   payEnabled: boolean;
+  payRules: SellerPayRules | null;
   createdAt: string;
   date: string;
   userId: string;

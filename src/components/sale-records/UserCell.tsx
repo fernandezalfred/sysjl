@@ -1,14 +1,13 @@
 import type { ReactNode } from "react";
 import { NetProfitLine } from "@/components/sale-records/NetProfitLine";
 import { formatCurrency } from "@/lib/money/pricing";
-import { sellerPay } from "@/lib/money/seller-pay";
 import type { TranslateFn } from "@/lib/i18n/translations";
 
 interface UserCellProps {
   // The seller's name (with any controls next to it, like the card's Edit button).
   name: ReactNode;
-  // The record's Total venta (sold revenue), which seller pay is computed from.
-  totalSold: number;
+  // The record's Pago (recordPay: its Total venta under its own pay rules).
+  pay: number;
   // The record's Neto; null when the viewer may not see cost data.
   netProfit: number | null;
   // Whether the viewer may see this row's Pago (admins: every row; sellers: their own).
@@ -29,8 +28,7 @@ interface UserCellProps {
 // tooltip / screen-reader text). Without it: the name, then just the "Pago" line.
 // Callers use it for every signed-in viewer on every row (admins get the subtraction,
 // sellers the name and, on their own rows, the Pago).
-export function UserCell({ name, totalSold, netProfit, showPay, payEnabled, payPaid, payToggle, t }: UserCellProps) {
-  const pay = sellerPay(totalSold);
+export function UserCell({ name, pay, netProfit, showPay, payEnabled, payPaid, payToggle, t }: UserCellProps) {
   if (netProfit === null) {
     return (
       <>

@@ -62,6 +62,9 @@ model Company {
   // owner-run companies (e.g. husband and wife working themselves); snapshotted on
   // each new record as payEnabled.
   payWorkers     Boolean?          @default(true)
+  // The company's seller pay rules (Mi cuenta); unset = the defaults (150 / 2500 / 3000
+  // / 100 / 10 / 20). Snapshotted on each new record.
+  payRules       PayRules?
   users          User[]
   workRecords    DailyWorkRecord[]
   productPrices  ProductPrice[]
@@ -134,6 +137,9 @@ model DailyWorkRecord {
   // The company's payWorkers when the record was created, never changed after: false
   // = this day has no Pago. Unset or null (older records) = paid.
   payEnabled         Boolean?  @default(true)
+  // The company's pay rules when the record was created, never changed after; unset
+  // on older records, which use the defaults.
+  payRules           PayRules?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
@@ -209,6 +215,16 @@ model PayAdvance {
 }
 
 // A to-do in a note's checklist (embedded in the note).
+// Seller pay rules, whole Bs (see sellerPay in src/lib/money/seller-pay.ts).
+type PayRules {
+  basePay        Int
+  baseThreshold  Int
+  highThreshold  Int
+  stepSales      Int
+  stepAmount     Int
+  highStepAmount Int
+}
+
 type NoteItem {
   // Made by the browser when the task is added; identifies it for ticking.
   id   String

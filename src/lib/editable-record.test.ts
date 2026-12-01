@@ -13,6 +13,7 @@ function day(userId: string, date: string, createdAt: string, values: { queso: n
     totalSold: 500,
     payPaid: false,
     payEnabled: true,
+    payRules: null,
     createdAt,
     date,
     userId,

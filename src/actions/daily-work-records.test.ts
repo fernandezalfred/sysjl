@@ -155,6 +155,8 @@ describe("createDailyWorkRecord", () => {
         quesoPurchaseCost: 0,
         yogurtPurchaseCost: 0,
         payEnabled: true,
+        // No rules of the company's own yet: the defaults are snapshotted.
+        payRules: { basePay: 150, baseThreshold: 2500, highThreshold: 3000, stepSales: 100, stepAmount: 10, highStepAmount: 20 },
       },
     });
     expect(revalidatePathMock).toHaveBeenCalledWith("/dashboard");
@@ -497,8 +499,19 @@ describe("createDailyWorkRecord with worker pay off", () => {
     prismaMock.dailyWorkRecord.findUnique.mockResolvedValue(null);
     prismaMock.company.findUnique.mockResolvedValue({ payWorkers: false });
     expect(await createDailyWorkRecord({ success: false }, formData(VALID_FIELDS))).toEqual({ success: true });
-    expect(prismaMock.company.findUnique).toHaveBeenCalledWith({ where: { id: "c1" }, select: { payWorkers: true } });
+    expect(prismaMock.company.findUnique).toHaveBeenCalledWith({ where: { id: "c1" }, select: { payWorkers: true, payRules: true } });
     expect(prismaMock.dailyWorkRecord.create).toHaveBeenCalledWith({ data: expect.objectContaining({ payEnabled: false }) });
+  });
+});
+
+describe("createDailyWorkRecord with the company's own pay rules", () => {
+  it("snapshots the company's rules onto the record", async () => {
+    const payRules = { basePay: 200, baseThreshold: 2000, highThreshold: 2800, stepSales: 100, stepAmount: 15, highStepAmount: 25 };
+    authMock.mockResolvedValue(SESSION);
+    prismaMock.dailyWorkRecord.findUnique.mockResolvedValue(null);
+    prismaMock.company.findUnique.mockResolvedValue({ payWorkers: true, payRules });
+    expect(await createDailyWorkRecord({ success: false }, formData(VALID_FIELDS))).toEqual({ success: true });
+    expect(prismaMock.dailyWorkRecord.create).toHaveBeenCalledWith({ data: expect.objectContaining({ payRules }) });
   });
 });
 

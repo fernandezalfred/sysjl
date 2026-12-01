@@ -6,6 +6,7 @@ import { Fragment, useRef, useState } from "react";
 import { LabeledAmount } from "@/components/sale-records/LabeledAmount";
 import { ProductCell } from "@/components/sale-records/ProductCell";
 import { formatCurrency } from "@/lib/money/pricing";
+import { recordPay } from "@/lib/money/seller-pay";
 import { DayHeaderButton } from "@/components/sale-records/DayHeaderButton";
 import { newRecordDefaults, toEditableRecord } from "@/lib/editable-record";
 import { UserCell } from "@/components/sale-records/UserCell";
@@ -213,7 +214,7 @@ export function SaleRecordsSection({
                       {currentUserId ? (
                         <UserCell
                           name={<UserName name={row.userName} />}
-                          totalSold={row.totalSold}
+                          pay={recordPay(row)}
                           netProfit={netProfitOf(row)}
                           showPay={canSeePay(row)}
                           payEnabled={row.payEnabled}
@@ -284,7 +285,7 @@ export function SaleRecordsSection({
                             ) : null}
                           </div>
                         }
-                        totalSold={row.totalSold}
+                        pay={recordPay(row)}
                         netProfit={netProfitOf(row)}
                         showPay={canSeePay(row)}
                         payEnabled={row.payEnabled}

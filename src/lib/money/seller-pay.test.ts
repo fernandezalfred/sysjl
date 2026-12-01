@@ -3,9 +3,10 @@ import {
   netProfitAfterPay,
   paidSellerPay,
   pendingPayBySeller,
+  parsePayRules,
   pendingSellerPay,
   recordPay,
-  SELLER_PAY_RULES,
+  DEFAULT_PAY_RULES,
   sellerPay,
   sellerPayExamples,
   totalSellerPay,
@@ -168,18 +169,48 @@ describe("pendingPayBySeller", () => {
   });
 });
 
-describe("SELLER_PAY_RULES", () => {
-  it("matches the tiers sellerPay applies", () => {
-    const r = SELLER_PAY_RULES;
-    expect(sellerPay(r.baseThreshold)).toBe(r.basePay);
-    expect(sellerPay(r.baseThreshold + r.stepSales)).toBe(r.basePay + r.stepAmount);
-    const atHigh = sellerPay(r.highThreshold);
-    expect(sellerPay(r.highThreshold + r.stepSales)).toBe(atHigh + r.highStepAmount);
+describe("sellerPay with a company's own rules", () => {
+  const rules = { basePay: 100, baseThreshold: 2000, highThreshold: 2400, stepSales: 200, stepAmount: 15, highStepAmount: 40 };
+
+  it("pays the base up to the base threshold", () => {
+    expect(sellerPay(2000, rules)).toBe(100);
+  });
+
+  it("rounds the amount over the base threshold to the nearest step", () => {
+    expect(sellerPay(2099, rules)).toBe(100);
+    expect(sellerPay(2100, rules)).toBe(115);
+  });
+
+  it("uses each tier's amount per step", () => {
+    expect(sellerPay(2400, rules)).toBe(130);
+    expect(sellerPay(2800, rules)).toBe(210);
+  });
+
+  it("matches the defaults when given DEFAULT_PAY_RULES", () => {
+    expect(sellerPay(3524, DEFAULT_PAY_RULES)).toBe(sellerPay(3524));
+  });
+});
+
+describe("recordPay with snapshotted rules", () => {
+  it("uses the record's own rules, else the defaults", () => {
+    const payRules = { ...DEFAULT_PAY_RULES, basePay: 200 };
+    expect(recordPay({ totalSold: 2000, payRules })).toBe(200);
+    expect(recordPay({ totalSold: 2000, payRules: null })).toBe(150);
+    expect(recordPay({ totalSold: 2000, payRules, payEnabled: false })).toBe(0);
+  });
+
+  it("totals each record under its own rules", () => {
+    const payRules = { ...DEFAULT_PAY_RULES, basePay: 200 };
+    const records = [
+      { userId: "u1", totalSold: 2000, payPaid: false },
+      { userId: "u1", totalSold: 2000, payPaid: false, payRules },
+    ];
+    expect(pendingSellerPay(records, "u1")).toEqual({ amount: 350, days: 2 });
   });
 });
 
 describe("sellerPayExamples", () => {
-  it("pairs each sample with its pay", () => {
+  it("samples around each threshold with the default rules", () => {
     expect(sellerPayExamples()).toEqual([
       { totalSold: 2000, pay: 150 },
       { totalSold: 2549, pay: 150 },
@@ -189,7 +220,35 @@ describe("sellerPayExamples", () => {
     ]);
   });
 
-  it("takes other samples", () => {
-    expect(sellerPayExamples([2600])).toEqual([{ totalSold: 2600, pay: 160 }]);
+  it("follows the company's rules", () => {
+    const rules = { basePay: 100, baseThreshold: 2000, highThreshold: 2400, stepSales: 200, stepAmount: 15, highStepAmount: 40 };
+    expect(sellerPayExamples(rules)).toEqual([
+      { totalSold: 1000, pay: 100 },
+      { totalSold: 2099, pay: 100 },
+      { totalSold: 2100, pay: 115 },
+      { totalSold: 2400, pay: 130 },
+      { totalSold: 3400, pay: 330 },
+    ]);
+  });
+});
+
+describe("parsePayRules", () => {
+  const TEXT = { basePay: "150", baseThreshold: "2500", highThreshold: "3000", stepSales: "100", stepAmount: "10", highStepAmount: "20" };
+
+  it("reads the typed values as whole numbers", () => {
+    expect(parsePayRules(TEXT)).toEqual(DEFAULT_PAY_RULES);
+    expect(parsePayRules({ ...TEXT, basePay: " 200 " })).toEqual({ ...DEFAULT_PAY_RULES, basePay: 200 });
+  });
+
+  it("is null while a field is empty, negative or not a whole number", () => {
+    expect(parsePayRules({ ...TEXT, basePay: "" })).toBeNull();
+    expect(parsePayRules({ ...TEXT, stepAmount: "-1" })).toBeNull();
+    expect(parsePayRules({ ...TEXT, basePay: "1.5" })).toBeNull();
+    expect(parsePayRules({ ...TEXT, basePay: "abc" })).toBeNull();
+  });
+
+  it("is null for a step under 1 or a second tier below the base threshold", () => {
+    expect(parsePayRules({ ...TEXT, stepSales: "0" })).toBeNull();
+    expect(parsePayRules({ ...TEXT, highThreshold: "2000" })).toBeNull();
   });
 });

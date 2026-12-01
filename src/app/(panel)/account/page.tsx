@@ -28,10 +28,12 @@ async function AccountContent() {
   // The company they act in (the super admin's switcher choice), for the pay switch.
   const access = showPayRules ? await getAccess() : null;
   const companyRow = access
-    ? await prisma.company.findUnique({ where: { id: access.companyId }, select: { name: true, payWorkers: true } })
+    ? await prisma.company.findUnique({ where: { id: access.companyId }, select: { name: true, payWorkers: true, payRules: true } })
     : null;
   // Unset on companies created before the switch existed: on.
-  const company = companyRow ? { name: companyRow.name, payWorkers: companyRow.payWorkers !== false } : null;
+  const company = companyRow
+    ? { name: companyRow.name, payWorkers: companyRow.payWorkers !== false, payRules: companyRow.payRules }
+    : null;
 
   return (
     <div className="flex flex-col gap-8">

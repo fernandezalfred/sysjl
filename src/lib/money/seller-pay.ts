@@ -1,23 +1,43 @@
 // A seller's pay for one day's Sale Record, from its Total venta (Bs). Display-only:
 // it's shown subtracted from Neto under the seller's name, but no stored or
 // other computed figure (day totals, charts) changes because of it.
-export const SELLER_BASE_PAY = 150;
-export const SELLER_BASE_PAY_THRESHOLD = 2500;
-export const SELLER_HIGH_TIER_THRESHOLD = 3000;
-export const SELLER_PAY_STEP_SALES = 100;
-export const SELLER_PAY_STEP_AMOUNT = 10;
-export const SELLER_HIGH_TIER_STEP_AMOUNT = 20;
 
-// Up to 2500 sales: 150. Each 100 over 2500 adds 10 up to 3000, and 20 past 3000.
-// The amount over 2500 is first rounded to the nearest 100, a remainder of 50 or
-// more counting as another 100 (2549 → 150, 2550 → 160, 3049 → 200, 3050 → 220).
-export function sellerPay(totalSold: number): number {
-  const excess = Math.max(0, totalSold - SELLER_BASE_PAY_THRESHOLD);
-  const steps = Math.round(excess / SELLER_PAY_STEP_SALES);
-  const lowTierMax = (SELLER_HIGH_TIER_THRESHOLD - SELLER_BASE_PAY_THRESHOLD) / SELLER_PAY_STEP_SALES;
+// A company's pay rules (whole Bs), editable on Mi cuenta and snapshotted on each new
+// sale record. Same shape as the Prisma PayRules type.
+export interface SellerPayRules {
+  // Pay for a day up to baseThreshold of Total venta.
+  basePay: number;
+  baseThreshold: number;
+  // Where the second tier starts.
+  highThreshold: number;
+  // Bs of Total venta per step.
+  stepSales: number;
+  // Bs added per step from baseThreshold to highThreshold, and above highThreshold.
+  stepAmount: number;
+  highStepAmount: number;
+}
+
+// The rules before they were editable: companies and records without their own use these.
+export const DEFAULT_PAY_RULES: SellerPayRules = {
+  basePay: 150,
+  baseThreshold: 2500,
+  highThreshold: 3000,
+  stepSales: 100,
+  stepAmount: 10,
+  highStepAmount: 20,
+};
+
+// Up to baseThreshold: basePay. Each step over it adds stepAmount up to highThreshold,
+// and highStepAmount past it. The amount over baseThreshold is first rounded to the
+// nearest step, half a step or more counting as another (defaults: 2549 → 150,
+// 2550 → 160, 3049 → 200, 3050 → 220).
+export function sellerPay(totalSold: number, rules: SellerPayRules = DEFAULT_PAY_RULES): number {
+  const excess = Math.max(0, totalSold - rules.baseThreshold);
+  const steps = Math.round(excess / rules.stepSales);
+  const lowTierMax = Math.round((rules.highThreshold - rules.baseThreshold) / rules.stepSales);
   const lowSteps = Math.min(steps, lowTierMax);
   const highSteps = steps - lowSteps;
-  return SELLER_BASE_PAY + lowSteps * SELLER_PAY_STEP_AMOUNT + highSteps * SELLER_HIGH_TIER_STEP_AMOUNT;
+  return rules.basePay + lowSteps * rules.stepAmount + highSteps * rules.highStepAmount;
 }
 
 // A sale record as far as pay goes. payEnabled is false only on records created while
@@ -25,15 +45,18 @@ export function sellerPay(totalSold: number): number {
 export interface PayableRecord {
   totalSold: number;
   payEnabled?: boolean | null;
+  // The rules snapshotted on the record when it was created; missing on older records.
+  payRules?: SellerPayRules | null;
 }
 
 export function hasPay(record: { payEnabled?: boolean | null }): boolean {
   return record.payEnabled !== false;
 }
 
-// The record's Pago: sellerPay of its Total venta, or 0 on a day with no pay.
+// The record's Pago: sellerPay of its Total venta with its own rules, or 0 on a day
+// with no pay.
 export function recordPay(record: PayableRecord): number {
-  return hasPay(record) ? sellerPay(record.totalSold) : 0;
+  return hasPay(record) ? sellerPay(record.totalSold, record.payRules ?? DEFAULT_PAY_RULES) : 0;
 }
 
 // Neto minus the seller's pay for the same record, as written under the
@@ -56,7 +79,7 @@ interface SellerPayRecord extends PayableRecord {
 export function totalSellerPay(records: Omit<SellerPayRecord, "payPaid">[], userId: string): PayTotal {
   const own = records.filter((r) => r.userId === userId && hasPay(r));
   return {
-    amount: own.reduce((sum, r) => sum + sellerPay(r.totalSold), 0),
+    amount: own.reduce((sum, r) => sum + recordPay(r), 0),
     days: own.length,
   };
 }
@@ -69,7 +92,7 @@ export function pendingSellerPay(
 ): PayTotal {
   const unpaid = records.filter((r) => r.userId === userId && hasPay(r) && !r.payPaid);
   return {
-    amount: unpaid.reduce((sum, r) => sum + sellerPay(r.totalSold), 0),
+    amount: unpaid.reduce((sum, r) => sum + recordPay(r), 0),
     days: unpaid.length,
   };
 }
@@ -82,7 +105,7 @@ export function paidSellerPay(
 ): PayTotal {
   const paid = records.filter((r) => r.userId === userId && hasPay(r) && r.payPaid);
   return {
-    amount: paid.reduce((sum, r) => sum + sellerPay(r.totalSold), 0),
+    amount: paid.reduce((sum, r) => sum + recordPay(r), 0),
     days: paid.length,
   };
 }
@@ -109,7 +132,7 @@ export function pendingPayBySeller(records: PendingInput[]): SellerPending[] {
     bySeller.set(r.userId, entry);
     if (!hasPay(r)) continue;
     if (!r.payPaid) {
-      entry.amount += sellerPay(r.totalSold);
+      entry.amount += recordPay(r);
       entry.days += 1;
       continue;
     }
@@ -122,40 +145,42 @@ export function pendingPayBySeller(records: PendingInput[]): SellerPending[] {
       lastPaidTime.set(r.userId, time);
       entry.lastPayment = { amount: 0, days: 0 };
     }
-    entry.lastPayment.amount += sellerPay(r.totalSold);
+    entry.lastPayment.amount += recordPay(r);
     entry.lastPayment.days += 1;
   }
   return [...bySeller.values()].sort((a, b) => b.amount - a.amount || a.userName.localeCompare(b.userName));
 }
 
-// The pay rules as shown on Mi cuenta (admins), read from the same constants as
-// sellerPay so the page can't drift from what's actually paid.
-export interface SellerPayRules {
-  basePay: number;
-  baseThreshold: number;
-  highThreshold: number;
-  stepSales: number;
-  stepAmount: number;
-  highStepAmount: number;
-}
-
-export const SELLER_PAY_RULES: SellerPayRules = {
-  basePay: SELLER_BASE_PAY,
-  baseThreshold: SELLER_BASE_PAY_THRESHOLD,
-  highThreshold: SELLER_HIGH_TIER_THRESHOLD,
-  stepSales: SELLER_PAY_STEP_SALES,
-  stepAmount: SELLER_PAY_STEP_AMOUNT,
-  highStepAmount: SELLER_HIGH_TIER_STEP_AMOUNT,
-};
-
-// Sample Total venta figures around each threshold and rounding edge.
-export const SELLER_PAY_EXAMPLE_SALES = [2000, 2549, 2550, 3000, 3500] as const;
-
+// Sample Total venta figures around each threshold and rounding edge (defaults: 2000,
+// 2549, 2550, 3000, 3500), each with its pay under the rules.
 export interface SellerPayExample {
   totalSold: number;
   pay: number;
 }
 
-export function sellerPayExamples(sales: readonly number[] = SELLER_PAY_EXAMPLE_SALES): SellerPayExample[] {
-  return sales.map((totalSold) => ({ totalSold, pay: sellerPay(totalSold) }));
+export function sellerPayExamples(rules: SellerPayRules = DEFAULT_PAY_RULES): SellerPayExample[] {
+  const half = Math.ceil(rules.stepSales / 2);
+  const sales = [
+    Math.max(0, rules.baseThreshold - 5 * rules.stepSales),
+    rules.baseThreshold + half - 1,
+    rules.baseThreshold + half,
+    rules.highThreshold,
+    rules.highThreshold + 5 * rules.stepSales,
+  ];
+  return [...new Set(sales)].sort((a, b) => a - b).map((totalSold) => ({ totalSold, pay: sellerPay(totalSold, rules) }));
+}
+
+// The pay rules typed in the edit form, or null while any field is empty, not a whole
+// number, out of range, or the second tier starts below the base threshold (the same
+// checks the Server Action makes). Drives the form's live example.
+export function parsePayRules(values: Record<keyof SellerPayRules, string>): SellerPayRules | null {
+  const rules = {} as SellerPayRules;
+  for (const key of Object.keys(DEFAULT_PAY_RULES) as (keyof SellerPayRules)[]) {
+    const text = values[key].trim();
+    const value = Number(text);
+    if (text === "" || !Number.isInteger(value) || value < 0) return null;
+    rules[key] = value;
+  }
+  if (rules.stepSales < 1 || rules.highThreshold < rules.baseThreshold) return null;
+  return rules;
 }

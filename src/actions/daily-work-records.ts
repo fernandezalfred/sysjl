@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { authErrorState, requireAdminAccess, requireCompanyAccess, type Access } from "@/lib/auth/access";
 import { formatBusinessDateKey } from "@/lib/dates";
 import { getCurrentProductPrices } from "@/lib/money/product-prices";
+import { DEFAULT_PAY_RULES } from "@/lib/money/seller-pay";
 import { repeatLastGrainDay } from "@/lib/repeat-grain-day";
 import { NOT_SETTLED } from "@/lib/pay-advance-filters";
 import { PAY_ENABLED, PAY_NOT_PAID } from "@/lib/pay-filters";
@@ -135,9 +136,12 @@ export async function createDailyWorkRecord(
     // admin has them set to right now — a later change never rewrites this record's
     // revenue or Neto.
     const prices = await getCurrentProductPrices(access.companyId);
-    // Worker pay on or off is snapshotted too: turning it off later never removes a
-    // day's Pago, and turning it on never adds one to a day created without.
-    const company = await prisma.company.findUnique({ where: { id: access.companyId }, select: { payWorkers: true } });
+    // Worker pay on or off and the pay rules are snapshotted too: a later change to
+    // either never rewrites this day's Pago.
+    const company = await prisma.company.findUnique({
+      where: { id: access.companyId },
+      select: { payWorkers: true, payRules: true },
+    });
 
     await prisma.dailyWorkRecord.create({
       data: {
@@ -156,6 +160,7 @@ export async function createDailyWorkRecord(
         quesoPurchaseCost: prices.QUESO.purchaseCost,
         yogurtPurchaseCost: prices.YOGURT.purchaseCost,
         payEnabled: company?.payWorkers !== false,
+        payRules: company?.payRules ?? DEFAULT_PAY_RULES,
       },
     });
 
