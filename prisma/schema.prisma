@@ -65,6 +65,9 @@ model Company {
   // The company's seller pay rules (Mi cuenta); unset = the defaults (150 / 2500 / 3000
   // / 100 / 10 / 20). Snapshotted on each new record.
   payRules       PayRules?
+  // The cost per quartilla of each grain, set at the top of /admin/grains; every new
+  // grain purchase snapshots it as its unitCost. Unset = the grain's last purchase cost.
+  grainCosts     GrainCosts?
   users          User[]
   workRecords    DailyWorkRecord[]
   productPrices  ProductPrice[]
@@ -176,8 +179,12 @@ model StockPurchase {
   companyId   String?  @db.ObjectId
   company     Company? @relation(fields: [companyId], references: [id])
   product     Product
-  quantity    Int
+  quantity    Float
   unitCost    Float
+  // How many vehicles the purchase was for (the "Nueva compra" form); null on older
+  // purchases. The grains saved together share createdAt, so a day counts each
+  // registration once (see dayVehicles).
+  vehicles    Int?
   // Who actually entered this purchase — always the acting admin.
   createdById String   @db.ObjectId
   createdBy   User     @relation("StockPurchaseCreatedBy", fields: [createdById], references: [id])
@@ -223,6 +230,12 @@ type PayRules {
   stepSales      Int
   stepAmount     Int
   highStepAmount Int
+}
+
+type GrainCosts {
+  maizPelado  Float?
+  maizCascara Float?
+  haba        Float?
 }
 
 type NoteItem {

@@ -689,7 +689,7 @@ describe("createDailyWorkRecord grain trigger", () => {
 
     expect(result).toEqual({ success: true });
     expect(prismaMock.stockPurchase.createMany).toHaveBeenCalledWith({
-      data: [{ ...GRAIN, companyId: "c1", createdById: "aa0000000000000000000001" }],
+      data: [{ ...GRAIN, vehicles: null, createdAt: expect.any(Date), companyId: "c1", createdById: "aa0000000000000000000001" }],
     });
     expect(revalidatePathMock).toHaveBeenCalledWith("/admin/grains");
   });

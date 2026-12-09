@@ -56,6 +56,13 @@ export function moveToBusinessDay(date: Date, dayKey: string): Date {
   return new Date(startOf(dayKey) + timeOfDay);
 }
 
+// The instants a business day (YYYY-MM-DD) covers: from its start, up to (not
+// including) the next day's start.
+export function businessDayBounds(dayKey: string): { start: Date; end: Date } {
+  const start = Date.parse(`${dayKey}T00:00:00${BUSINESS_UTC_OFFSET}`);
+  return { start: new Date(start), end: new Date(start + 24 * 60 * 60 * 1000) };
+}
+
 const MONTH_DAY_YEAR_FORMAT = new Intl.DateTimeFormat("en-US", {
   timeZone: BUSINESS_TIME_ZONE,
   month: "short",

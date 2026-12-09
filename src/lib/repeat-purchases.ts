@@ -7,6 +7,8 @@ export interface RepeatablePurchase {
   product: Product;
   quantity: number;
   unitCost: number;
+  // How many vehicles its registration was for (null on older purchases).
+  vehicles?: number | null;
   createdAt: Date;
 }
 

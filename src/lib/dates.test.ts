@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBusinessDateKey, formatMonthDayYear, formatShortDate, moveToBusinessDay } from "@/lib/dates";
+import { businessDayBounds, formatBusinessDateKey, formatMonthDayYear, formatShortDate, moveToBusinessDay } from "@/lib/dates";
 import { translate } from "@/lib/i18n/translations";
 
 describe("formatBusinessDateKey", () => {
@@ -37,5 +37,14 @@ describe("formatMonthDayYear", () => {
   it("uses the day in Bolivia, not UTC", () => {
     // 02:00 UTC on Nov 25 is still 22:00 on Nov 24 in La Paz (UTC−4).
     expect(formatMonthDayYear(new Date("2026-11-25T02:00:00.000Z"))).toBe("Nov 24 2026");
+  });
+});
+
+describe("businessDayBounds", () => {
+  it("covers a Bolivia day (UTC−4)", () => {
+    expect(businessDayBounds("2026-12-09")).toEqual({
+      start: new Date("2026-12-09T04:00:00Z"),
+      end: new Date("2026-12-10T04:00:00Z"),
+    });
   });
 });

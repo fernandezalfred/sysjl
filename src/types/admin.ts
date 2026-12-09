@@ -19,6 +19,10 @@ export interface StockPurchaseRow {
   product: Product;
   quantity: number;
   unitCost: number;
+  // How many vehicles its registration was for (null on older purchases).
+  vehicles: number | null;
+  // ISO instant; the grains registered together share it (see dayVehicles).
+  registeredAt: string;
   // Always the admin who entered the purchase, for every product.
   createdByName: string;
   // Pre-formatted server-side (not a raw timestamp): formatting it in the client

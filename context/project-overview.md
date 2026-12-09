@@ -62,13 +62,13 @@ Clicking a day header in Sale Records shows that day in the charts at the top of
 | Queso, Yogurt               | Per sale record: units taken ("Sacó") and left over ("Sobró"). Sale price and purchase cost set by the admin on `/dashboard`. |
 | Milk & Mote                 | No quantities. Their revenue is what's left of the seller's "Total venta" after Queso and Yogurt revenue.                    |
 | Milk cost                   | Per sale record: liters taken × the price per liter it was bought at, entered by whoever registers the sale (required, 0 allowed). |
-| Grains                      | Quartillas × cost per quartilla, per day. Deposit inputs only, never sold.                                                   |
+| Grains                      | Quartillas × cost per quartilla, per day. Deposit inputs only, never sold. The price per quartilla of each grain is set once at the top of the Grains page (`Company.grainCosts`; unset = the grain's last purchase cost); every new purchase takes it as its unit cost, and a later price change never rewrites past purchases. A new purchase starts from how many vehicles went out (1–10): Bs 250 per vehicle, its quartillas split 60% Maíz con cáscara, 30% Maíz pelado, 10% Haba, at the grains' prices (quartillas may have decimals); each grain's quantity can be changed or cleared before saving, typed in quartillas or in grams (2700 g = 1 quartilla). Each day shows "V2" (the vehicles its grains were for) next to its total cost; an older day registered without a count shows V1 if its grains cost under Bs 300, else V2. |
 
 The sale price and the purchase cost are snapshotted on each sale record when it's created, so a later change never rewrites past records. Records created before the purchase cost snapshot existed use the current purchase cost (if not set, the last recorded purchase cost is the fallback).
 
 "Repeat last day" on the Grains page copies the most recent day's purchases into today. The same copy happens automatically when the day's first sale record is created (nothing is added if today already has grain purchases).
 
-A new grain purchase is always dated today; editing one can move it to another day (never a future one), keeping its time of day.
+A new grain purchase is always dated today. The Grains history shows one row per day and is edited a day at a time: its date (never a future one, nor a day that already has grains), vehicles and each grain's quartillas; a grain already bought keeps that day's cost, a newly added one costs today's price; a whole day can be deleted.
 
 The business day for purchases is computed in Bolivia time (`America/La_Paz`).
 
@@ -93,14 +93,14 @@ The logic lives in `src/lib/daily-records.ts` (rows, winner), `src/lib/money/rev
 
 ## 7. Data Model (`prisma/schema.prisma`)
 
-- **Company** — name, `isActive`, `payWorkers` (worker pay on/off; unset = on), `payRules` (embedded `PayRules`: basePay, baseThreshold, highThreshold, stepSales, stepAmount, highStepAmount; unset = the defaults).
+- **Company** — name, `isActive`, `grainCosts` (embedded `GrainCosts`: price per quartilla of maizPelado, maizCascara, haba; unset = the last purchase cost), `payWorkers` (worker pay on/off; unset = on), `payRules` (embedded `PayRules`: basePay, baseThreshold, highThreshold, stepSales, stepAmount, highStepAmount; unset = the defaults).
 - **User** — name, email (unique across the app), bcrypt hash, role, `companyId` (null only for the super admin), `permissions` (admins), `isActive`.
 - Every **DailyWorkRecord**, **ProductPrice** and **StockPurchase** has the `companyId` of its company.
 - **DailyWorkRecord** — one per user per day: Queso/Yogurt taken and left, `totalSold`, Milk liters and price per liter (`milkLiters`, `milkUnitCost`), snapshotted sale prices and purchase costs (`quesoPurchaseCost`, `yogurtPurchaseCost`; null on older records), `payEnabled` (the company's `payWorkers` when the record was created, never changed; false = no Pago; unset on older records = paid), `payRules` (the company's rules at creation, never changed; unset on older records = the defaults), `payPaidAt` (when the admin marked the pay as paid) (every day paid by one "Pagar todo" shares it, so the last payment can be undone). A new record is dated today; editing one can move it to another day (never a future one, nor a day that seller already has a record for).
 - **ProductPrice** — one row per company and priced product (Queso, Yogurt): current sale price and purchase cost, updated in place (no history).
 - **PayAdvance** — money an admin gave a seller ahead of their pay: seller (`userId`), day, amount (whole Bs), description, who entered it (`createdById`); added, listed and edited from the "Por pagar" dropdown; `settledAt` (paid off together with the seller's days by "Pagar de N días", which always takes the listed advances off; the same instant as those days' `payPaidAt`, so "Deshacer último pago" brings it back to the list).
 - **Note** — a user's private note on `/notes`: `companyId`, `userId`, title (≤ 120), text (≤ 5000), `items` (embedded checklist `NoteItem`: id, text ≤ 300, done; up to 100), `color` (`NoteColor`), `pinned`; needs a title, text or a task. Ticking a task or pinning keeps `updatedAt`.
-- **StockPurchase** — a grain purchase: product, quantity, unit cost, who entered it (`createdBy`). Old Queso/Yogurt purchases are still stored but no longer shown.
+- **StockPurchase** — a grain purchase: product, quantity (quartillas, may have decimals), unit cost (the grain's price when it was added), `vehicles` (how many vehicles its registration was for; the grains saved together share `createdAt`; null on older ones), who entered it (`createdBy`). Old Queso/Yogurt purchases are still stored but no longer shown.
 
 ## 8. Not Built (from the original spec)
 

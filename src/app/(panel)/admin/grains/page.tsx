@@ -7,6 +7,7 @@ import { formatBusinessDateKey } from "@/lib/dates";
 import { GrainPurchasesSection } from "@/components/admin/grain-purchases/GrainPurchasesSection";
 import type { GrainProduct, StockPurchaseRow } from "@/types/admin";
 import { defaultT } from "@/lib/i18n/translations";
+import { getGrainCosts } from "@/lib/money/grain-costs";
 
 const GRAIN_PRODUCTS: GrainProduct[] = ["MAIZ_PELADO", "MAIZ_CASCARA", "HABA"];
 
@@ -22,12 +23,13 @@ async function AdminGrainsContent() {
   await connection();
   const { companyId } = await requirePageAccess("GRAINS");
 
-  const [purchaseRows, { t, locale }] = await Promise.all([
+  const [purchaseRows, costs, { t, locale }] = await Promise.all([
     prisma.stockPurchase.findMany({
       where: { companyId, product: { in: GRAIN_PRODUCTS } },
       orderBy: { createdAt: "desc" },
       include: { createdBy: { select: { name: true } } },
     }),
+    getGrainCosts(companyId),
     getT(),
   ]);
 
@@ -36,6 +38,8 @@ async function AdminGrainsContent() {
     product: row.product,
     quantity: row.quantity,
     unitCost: row.unitCost,
+    vehicles: row.vehicles ?? null,
+    registeredAt: row.createdAt.toISOString(),
     createdByName: row.createdBy.name,
     createdAtFormatted: row.createdAt.toLocaleDateString("es-BO", { dateStyle: "medium" }),
     createdAtDate: formatBusinessDateKey(row.createdAt),
@@ -48,7 +52,7 @@ async function AdminGrainsContent() {
         <p className="text-sm text-foreground/70">{t("grains.subheading")}</p>
       </header>
 
-      <GrainPurchasesSection purchases={purchases} locale={locale} />
+      <GrainPurchasesSection purchases={purchases} costs={costs} locale={locale} />
     </div>
   );
 }
