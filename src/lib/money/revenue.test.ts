@@ -95,30 +95,26 @@ describe("recordAdjustedRevenue with Milk/grains deductions", () => {
 });
 
 describe("buildGrainsShareByDate", () => {
-  it("splits each day's grains cost evenly across that day's records, rounded to whole bolivianos", () => {
-    const records = [{ date: "2026-11-01" }, { date: "2026-11-01" }, { date: "2026-10-31" }];
-
-    expect(buildGrainsShareByDate({ "2026-11-01": 411.2, "2026-10-31": 300 }, records)).toEqual({
-      "2026-11-01": 206,
-      "2026-10-31": 300,
-    });
+  it("divides each day's grains by the vehicles they were bought for (V3 → / 3), unrounded", () => {
+    expect(
+      buildGrainsShareByDate({ "2026-11-01": 750, "2026-10-31": 411.2 }, { "2026-11-01": 3, "2026-10-31": 2 }),
+    ).toEqual({ "2026-11-01": 250, "2026-10-31": 205.6 });
   });
 
-  it("re-splits a day's grains when another seller adds a record that day", () => {
-    const grains = { "2026-11-09": 128.3 };
-    expect(buildGrainsShareByDate(grains, [{ date: "2026-11-09" }])).toEqual({ "2026-11-09": 128 });
-    expect(buildGrainsShareByDate(grains, [{ date: "2026-11-09" }, { date: "2026-11-09" }])).toEqual({ "2026-11-09": 64 });
+  it("doesn't depend on how many sellers have a record that day", () => {
+    // V2 with only one seller working: that seller still carries half.
+    expect(buildGrainsShareByDate({ "2026-11-09": 500 }, { "2026-11-09": 2 })).toEqual({ "2026-11-09": 250 });
   });
 
-  it("keeps the full cost for a purchase day with no sale records", () => {
-    expect(buildGrainsShareByDate({ "2026-10-20": 100 }, [])).toEqual({ "2026-10-20": 100 });
+  it("takes a day without a vehicle count as one vehicle", () => {
+    expect(buildGrainsShareByDate({ "2026-10-20": 100 }, {})).toEqual({ "2026-10-20": 100 });
   });
 });
 
 describe("buildNetProfitAfterPayByDate", () => {
-  it("sums each day's records' Net profit minus seller pay, deducting the day's full grains cost once", () => {
+  it("sums each day's records' Net profit minus seller pay, each carrying its part of the grains", () => {
     // Day 1: A sells 10 Queso (margin 3 each = 30), B sells 2 Yogurt (margin 11 each = 22).
-    // Grains 40 that day, split 20 + 20; A also has 5 of Milk. 30 + 22 - 40 - 5 = 7,
+    // Grains 40 that day for V2, 20 + 20; A also has 5 of Milk. 30 + 22 - 40 - 5 = 7,
     // minus Bs 150 pay for each seller (both sold under 2500): 7 - 300 = -293.
     // Day 2: A sells 4 Queso = 12, minus 150 pay = -138.
     const rows = buildDailyRecords([
@@ -127,7 +123,7 @@ describe("buildNetProfitAfterPayByDate", () => {
       record({ id: "r3", date: "2026-11-02", userId: "a", product: "QUESO", quantityTaken: 4, quantityRemaining: 0, totalSold: 36 }),
     ]);
     const deductions: GrainsDeductions = {
-      grainsShareByDate: buildGrainsShareByDate({ "2026-11-01": 40 }, rows),
+      grainsShareByDate: buildGrainsShareByDate({ "2026-11-01": 40 }, { "2026-11-01": 2 }),
     };
 
     const byDate = buildNetProfitAfterPayByDate(rows, unitCosts, deductions);

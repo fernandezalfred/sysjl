@@ -44,7 +44,7 @@ A map of what exists today and where it lives. `project-overview.md` has the rul
 ### Panel `/dashboard` (one page: charts + records + prices)
 - Header: title and "● Actualizado · day, date · time" in Bolivia time
 - **Sales charts** (top): sales per user by Día/Semana/Mes (grows and scrolls with many sellers), by product for the selected day, sold + unsold over time (generated colors past 8 sellers; legend toggles lines, top 8 shown first, `topTrendSeries`). `src/components/sales-charts/`, `src/lib/sales-charts.ts`
-- **Sale Records**: grouped by day (day header shows weekday, e.g. "Nov 12, 26 jueves", and the day's Neto − Pago for admins); every other day shaded; clicking a day header shows that day in the charts. Create / edit / delete in `<dialog>` modals. Pagination never splits a day (`src/lib/pagination.ts`). `src/components/sale-records/`, `src/actions/daily-work-records.ts`
+- **Sale Records**: grouped by day (day header shows weekday, e.g. "Nov 12, 26 jueves", and the day's Neto − Pago for admins: Σ (Neto − Pago) of its vehicles); every other day shaded; clicking a day header shows that day in the charts. Create / edit / delete in `<dialog>` modals. Pagination never splits a day (`src/lib/pagination.ts`). `src/components/sale-records/`, `src/actions/daily-work-records.ts`
   - Per row: Queso/Yogurt taken/left/sold, Leche y Mote (loser in red, admins see the gap to the winner as a negative amount, e.g. "-Bs 120"), Total venta (daily winner in green), seller pay (Pago) pill — admin toggles Pagar / ✓ Pagado; Neto − Pago under the name for admins
   - A new record opens with Queso Sacó, Yogurt Sacó, Leche litros and Bs por litro from the last created record (the admin's: the company's, then the picked seller's own; `newRecordDefaults` in `src/lib/editable-record.ts`); everything else blank. With no records at all: Yogurt Sacó 24, Leche 30 litros, Bs 7 per liter
   - Sellers see and edit only their own records
@@ -62,7 +62,7 @@ A map of what exists today and where it lives. `project-overview.md` has the rul
 
 ### Money logic (pure, unit tested)
 - Rows, winner/loser: `src/lib/daily-records.ts`
-- Neto (net profit): `src/lib/money/revenue.ts`; cost inputs: `net-profit.ts`, `product-prices.ts`
+- Neto (net profit): `src/lib/money/revenue.ts` — per vehicle (`recordAdjustedRevenue`), each carrying the day's grain cost ÷ that day's vehicles from Granos (the "V3" → / 3; `buildGrainsShareByDate`, `getGrainsByDay` in `stock.ts`); cost inputs: `net-profit.ts`, `product-prices.ts`
 - Seller pay tiers (`sellerPay(totalSold, rules)`, `DEFAULT_PAY_RULES`, `recordPay`), paid/pending totals: `src/lib/money/seller-pay.ts`
 
 ### Shared UI behavior

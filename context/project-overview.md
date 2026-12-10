@@ -83,11 +83,11 @@ The business day for purchases is computed in Bolivia time (`America/La_Paz`).
 | Total vendidos más no vendidos | Total venta + No vendidos                                                                                                 |
 | Ganador (daily winner)         | Highest "Total vendidos más no vendidos" of the day; needs 2+ records that day; ties share; margin = gap to the runner-up |
 | Perdedor (loser)               | Everyone below the day's winner: Leche y Mote cell in red; admins see the gap to the winner as a negative amount ("-Bs 120") |
-| Neto (admin)                  | Queso/Yogurt sold × (sale price − purchase cost) + Leche y Mote − the record's Milk liters × price per liter − an even share of that day's grains |
+| Neto (admin)                  | Per vehicle: Queso/Yogurt sold × (sale price − purchase cost) + Leche y Mote − the record's Milk liters × price per liter − its part of that day's grains (the day's grain cost ÷ the vehicles they were for, the Grains page's "V3" → / 3) |
 | Pago (seller pay)              | With the record's own pay rules (snapshotted from the company's at creation; defaults: Bs 150 up to 2500 of Total venta; +10 per 100 from 2500 to 3000; +20 per 100 above 3000; amount over the base threshold rounded to the nearest step); 0 on a record created while the company had worker pay off |
 | Neto − Pago (admin)           | shown under the seller's name; display only                                                                               |
 
-The day header shows the day's total of Neto − Pago over all its records (admins). Amounts are displayed in whole bolivianos. Each seller's grain share and Neto are calculated rounded to whole bolivianos; stored values keep their cents.
+The day header shows the day's total of Neto − Pago over all its records (admins). The grains' part per vehicle depends on the V of the Grains page, not on how many sellers have a record that day, so if fewer vehicles worked than the V, part of the grains isn't subtracted. Amounts are displayed in whole bolivianos. Each vehicle's Neto is rounded to whole bolivianos once (its grain part isn't rounded on its own); stored values keep their cents.
 
 The logic lives in `src/lib/daily-records.ts` (rows, winner), `src/lib/money/revenue.ts` (net profit), `src/lib/money/seller-pay.ts` (pay) and `src/lib/money/net-profit.ts` (loading purchase and grain costs).
 

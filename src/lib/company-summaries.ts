@@ -10,7 +10,7 @@ const RECENT_DAYS = 30;
 // with the same costs and grains as its Ingresos y egresos page.
 async function recentNetProfit(companyId: string, since: string): Promise<number> {
   const { dailyRecords } = await getDailyRecordsData(companyId);
-  const { unitCosts, deductions } = await getNetProfitInputs(dailyRecords, companyId);
+  const { unitCosts, deductions } = await getNetProfitInputs(companyId);
   return netAfterPaySince(dailyRecords, unitCosts, deductions, since);
 }
 

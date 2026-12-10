@@ -496,7 +496,7 @@ const en = {
 
   "grains.heading": "Grains",
   "grains.subheading":
-    "Record the grains bought each day, with their price per quartilla. A day's grain cost is split evenly among the sellers who worked that day and deducted from their Net profit.",
+    "Record the grains bought each day. A day's grain cost is divided by the vehicles it was for (V2 → half each) and subtracted from each vehicle's Net profit.",
 
   "common.loading": "Loading…",
   "alert.confirmTitle": "Are you sure?",
@@ -1082,7 +1082,7 @@ const es: Record<DictionaryKey, string> = {
 
   "grains.heading": "Granos",
   "grains.subheading":
-    "Registra los granos comprados cada día, con su precio por cuartilla. El costo de granos del día se reparte por igual entre los vendedores que trabajaron ese día y se descuenta de su Neto.",
+    "Registra los granos comprados cada día. El costo de granos del día se divide entre los vehículos para los que se compró (V2 → la mitad cada uno) y se resta del Neto de cada vehículo.",
 
   "common.loading": "Cargando…",
   "alert.confirmTitle": "¿Estás seguro?",

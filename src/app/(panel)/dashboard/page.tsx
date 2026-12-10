@@ -50,7 +50,7 @@ async function DashboardContent() {
   // so the cost lookup and its use below are both gated on isAdmin.
   const [prices, netProfitInputs] = await Promise.all([
     canSetPrices ? getCurrentProductPrices(access.companyId) : null,
-    isAdmin ? getNetProfitInputs(data.dailyRecords, access.companyId) : null,
+    isAdmin ? getNetProfitInputs(access.companyId) : null,
   ]);
 
   const unitCosts = netProfitInputs?.unitCosts ?? null;

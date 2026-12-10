@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { formatBusinessDateKey } from "@/lib/dates";
+import { dayVehicles, type VehicleRegistration } from "@/lib/vehicle-grains";
 import type { Product } from "@prisma/client";
 
 const GRAIN_PRODUCTS: Product[] = ["MAIZ_PELADO", "MAIZ_CASCARA", "HABA"];
@@ -17,19 +18,34 @@ export async function getLatestUnitCost(product: Product, companyId: string): Pr
   return latest?.unitCost ?? 0;
 }
 
-// Total grain purchase cost (quantity × unitCost, all three grain items) per business
-// day (Bolivia) — used to split a day's grains cost evenly across however many
-// drivers have a work record that day.
-export async function getGrainsCostByDay(companyId: string): Promise<Record<string, number>> {
+export interface GrainsByDay {
+  // Total grain purchase cost (quantity × unitCost, all three grains) per business day.
+  costByDay: Record<string, number>;
+  // The vehicles each day's grains were for (the Grains page's "V2"; see dayVehicles).
+  vehiclesByDay: Record<string, number>;
+}
+
+// Each business day's (Bolivia) grains: their total cost and how many vehicles they
+// were for, so each vehicle's Neto carries its part (see buildGrainsShareByDate).
+export async function getGrainsByDay(companyId: string): Promise<GrainsByDay> {
   const purchases = await prisma.stockPurchase.findMany({
     where: { companyId, product: { in: GRAIN_PRODUCTS } },
-    select: { quantity: true, unitCost: true, createdAt: true },
+    select: { quantity: true, unitCost: true, vehicles: true, createdAt: true },
   });
 
-  const result: Record<string, number> = {};
+  const byDay = new Map<string, { cost: number; registrations: VehicleRegistration[] }>();
   for (const purchase of purchases) {
     const key = formatBusinessDateKey(purchase.createdAt);
-    result[key] = (result[key] ?? 0) + purchase.quantity * purchase.unitCost;
+    const day = byDay.get(key) ?? { cost: 0, registrations: [] };
+    day.cost += purchase.quantity * purchase.unitCost;
+    day.registrations.push({ vehicles: purchase.vehicles, registeredAt: purchase.createdAt.toISOString() });
+    byDay.set(key, day);
+  }
+
+  const result: GrainsByDay = { costByDay: {}, vehiclesByDay: {} };
+  for (const [key, day] of byDay) {
+    result.costByDay[key] = day.cost;
+    result.vehiclesByDay[key] = dayVehicles(day.registrations, day.cost);
   }
   return result;
 }

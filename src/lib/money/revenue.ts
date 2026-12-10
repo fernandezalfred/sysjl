@@ -9,10 +9,10 @@ export function recordUnitCost(row: Pick<DailyRecordRow, "purchaseCosts">, produ
   return row.purchaseCosts?.[product] ?? unitCosts[product];
 }
 
-// Per-day deduction applied on top of the profit below: `grainsShareByDate` is a
-// day's total grain purchase cost split evenly across that day's work records
-// (getGrainsCostByDay in src/lib/money/stock.ts, divided by that day's record count).
-// 0 for a day with no grain purchase.
+// Per-day deduction applied on top of the profit below: `grainsShareByDate` is one
+// vehicle's part of a day's grains, the day's total grain cost (the Grains page total)
+// divided by the vehicles it was bought for (the "V2" / "V3" next to it; see
+// buildGrainsShareByDate). 0 for a day with no grain purchase.
 export interface GrainsDeductions {
   grainsShareByDate: Record<string, number>;
 }
@@ -46,21 +46,16 @@ export function recordAdjustedRevenue(
   return Math.round(quesoProfit + yogurtProfit + row.milkMoteRevenue - milkCost - grainsShare);
 }
 
-// Grains cost is tracked per purchase day, not per driver — split evenly across
-// however many drivers actually have a work record that same day, so the full
-// day's grains cost isn't deducted multiple times when several drivers worked it.
+// Each day's grains split by the vehicles they were bought for (the Grains page's
+// "V3" → its total cost / 3), so every vehicle that went out carries the same part.
+// Not rounded here: the vehicle's Neto is rounded once.
 export function buildGrainsShareByDate(
   grainsCostByDay: Record<string, number>,
-  records: Pick<DailyRecordRow, "date">[],
+  vehiclesByDay: Record<string, number>,
 ): Record<string, number> {
-  const recordCountByDate = new Map<string, number>();
-  for (const r of records) {
-    recordCountByDate.set(r.date, (recordCountByDate.get(r.date) ?? 0) + 1);
-  }
   const result: Record<string, number> = {};
   for (const [date, total] of Object.entries(grainsCostByDay)) {
-    // Each seller's share is rounded to whole bolivianos.
-    result[date] = Math.round(total / (recordCountByDate.get(date) ?? 1));
+    result[date] = total / Math.max(1, vehiclesByDay[date] ?? 1);
   }
   return result;
 }
@@ -68,9 +63,8 @@ export function buildGrainsShareByDate(
 // A day's total Net profit after paying the sellers: the sum, over that day's records,
 // of each record's Net profit minus its seller pay (the same "Neto − Pago"
 // shown under each seller's name), keyed by YYYY-MM-DD. Shown in each day header of
-// Sale Records (admin-only, like every Net profit figure). Since
-// grains are split evenly across the day's records, the sum deducts the day's full
-// grains cost.
+// Sale Records (admin-only, like every Net profit figure). Each
+// vehicle carries its part of the day's grains (see buildGrainsShareByDate).
 export function buildNetProfitAfterPayByDate(
   rows: DailyRecordRow[],
   unitCosts: UnitCosts,

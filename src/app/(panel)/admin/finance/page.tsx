@@ -21,7 +21,7 @@ async function FinanceContent() {
   await connection();
   const { companyId } = await requirePageAccess("FINANCE");
   const [data, { t, locale }] = await Promise.all([getDailyRecordsData(companyId), getT()]);
-  const { unitCosts, deductions } = await getNetProfitInputs(data.dailyRecords, companyId);
+  const { unitCosts, deductions } = await getNetProfitInputs(companyId);
 
   return (
     <div className="flex flex-col gap-8">
