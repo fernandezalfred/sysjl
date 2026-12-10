@@ -283,6 +283,52 @@ export async function setRecordPayPaid(recordId: string, paid: boolean): Promise
   }
 }
 
+// The most an admin can add as one day's bonus (whole Bs).
+const MAX_PAY_BONUS = 10000;
+
+const payBonusSchema = z
+  .number("Bonus must be a whole number of Bs.")
+  .int("Bonus must be a whole number of Bs.")
+  .min(0, "Bonus must be 0 or more.")
+  .max(MAX_PAY_BONUS, "Bonus is too large.");
+
+// Admin only: sets the bonus added to one day's Pago (0 removes it). Not on a day with
+// no pay, nor on one already marked paid (its paid amount would change).
+export async function setRecordPayBonus(recordId: string, amount: number): Promise<ActionState> {
+  try {
+    const access = await requireAdminAccess();
+
+    const parsed = payBonusSchema.safeParse(amount);
+    if (!parsed.success) {
+      return { success: false, error: firstIssue(parsed.error) };
+    }
+    if (!recordIdSchema.safeParse(recordId).success) {
+      return { success: false, error: "Record not found." };
+    }
+
+    const existing = await prisma.dailyWorkRecord.findUnique({ where: { id: recordId } });
+    if (!existing || existing.companyId !== access.companyId) {
+      return { success: false, error: "Record not found." };
+    }
+    if (existing.payEnabled === false) {
+      return { success: false, error: "This day has no pay." };
+    }
+    if (existing.payPaidAt) {
+      return { success: false, error: "This day's pay is already paid." };
+    }
+
+    await prisma.dailyWorkRecord.update({
+      where: { id: existing.id },
+      data: { payBonus: parsed.data > 0 ? parsed.data : null },
+    });
+
+    refreshPanel();
+    return { success: true };
+  } catch (error) {
+    return authErrorState(error);
+  }
+}
+
 const sellerIdSchema = objectIdSchema("User not found.");
 
 // The "Por pagar" header is on every panel page, not only /dashboard.

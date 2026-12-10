@@ -5,6 +5,7 @@ import {
   pendingPayBySeller,
   parsePayRules,
   pendingSellerPay,
+  recordBonus,
   recordPay,
   DEFAULT_PAY_RULES,
   sellerPay,
@@ -56,6 +57,25 @@ describe("recordPay", () => {
   it("is the tiered pay, or 0 on a day with no pay", () => {
     expect(recordPay({ totalSold: 3000 })).toBe(200);
     expect(recordPay({ totalSold: 3000, payEnabled: false })).toBe(0);
+  });
+});
+
+describe("recordPay with a bonus", () => {
+  it("adds the day's bonus to its pay", () => {
+    expect(recordPay({ totalSold: 3000, payBonus: 50 })).toBe(250);
+    expect(recordBonus({ totalSold: 3000, payBonus: 50 })).toBe(50);
+  });
+
+  it("ignores a missing bonus and a day with no pay", () => {
+    expect(recordBonus({ totalSold: 3000, payBonus: null })).toBe(0);
+    expect(recordPay({ totalSold: 3000, payBonus: 50, payEnabled: false })).toBe(0);
+    expect(recordBonus({ totalSold: 3000, payBonus: 50, payEnabled: false })).toBe(0);
+  });
+
+  it("counts in the seller's pending and in Neto − Pago", () => {
+    const records = [{ userId: "u1", totalSold: 2500, payPaid: false, payBonus: 30 }];
+    expect(pendingSellerPay(records, "u1")).toEqual({ amount: 180, days: 1 });
+    expect(netProfitAfterPay(1000, { totalSold: 2500, payBonus: 30 })).toBe(820);
   });
 });
 

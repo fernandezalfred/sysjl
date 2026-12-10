@@ -42,6 +42,7 @@ import {
   createDailyWorkRecord,
   deleteDailyWorkRecord,
   payAllPendingForSeller,
+  setRecordPayBonus,
   setRecordPayPaid,
   undoLastPayment,
   updateDailyWorkRecord,
@@ -512,6 +513,51 @@ describe("createDailyWorkRecord with the company's own pay rules", () => {
     prismaMock.company.findUnique.mockResolvedValue({ payWorkers: true, payRules });
     expect(await createDailyWorkRecord({ success: false }, formData(VALID_FIELDS))).toEqual({ success: true });
     expect(prismaMock.dailyWorkRecord.create).toHaveBeenCalledWith({ data: expect.objectContaining({ payRules }) });
+  });
+});
+
+describe("setRecordPayBonus", () => {
+  const ID = "ee0000000000000000000001";
+
+  it("rejects a non-admin session without touching the database", async () => {
+    authMock.mockResolvedValue(SESSION);
+    expect(await setRecordPayBonus(ID, 50)).toEqual({ success: false, error: "Admin access required." });
+    expect(prismaMock.dailyWorkRecord.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects a negative, fractional or huge bonus", async () => {
+    authMock.mockResolvedValue(ADMIN_SESSION);
+    expect(await setRecordPayBonus(ID, -5)).toEqual({ success: false, error: "Bonus must be 0 or more." });
+    expect(await setRecordPayBonus(ID, 2.5)).toEqual({ success: false, error: "Bonus must be a whole number of Bs." });
+    expect(await setRecordPayBonus(ID, 10001)).toEqual({ success: false, error: "Bonus is too large." });
+    expect(prismaMock.dailyWorkRecord.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("treats another company's record as not found", async () => {
+    authMock.mockResolvedValue(ADMIN_SESSION);
+    prismaMock.dailyWorkRecord.findUnique.mockResolvedValue({ companyId: "c2", id: ID });
+    expect(await setRecordPayBonus(ID, 50)).toEqual({ success: false, error: "Record not found." });
+    expect(await setRecordPayBonus("bad-id", 50)).toEqual({ success: false, error: "Record not found." });
+    expect(prismaMock.dailyWorkRecord.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a day with no pay and a day already paid", async () => {
+    authMock.mockResolvedValue(ADMIN_SESSION);
+    prismaMock.dailyWorkRecord.findUnique.mockResolvedValue({ companyId: "c1", id: ID, payEnabled: false });
+    expect(await setRecordPayBonus(ID, 50)).toEqual({ success: false, error: "This day has no pay." });
+    prismaMock.dailyWorkRecord.findUnique.mockResolvedValue({ companyId: "c1", id: ID, payPaidAt: new Date() });
+    expect(await setRecordPayBonus(ID, 50)).toEqual({ success: false, error: "This day's pay is already paid." });
+    expect(prismaMock.dailyWorkRecord.update).not.toHaveBeenCalled();
+  });
+
+  it("saves the bonus, and 0 removes it", async () => {
+    authMock.mockResolvedValue(ADMIN_SESSION);
+    prismaMock.dailyWorkRecord.findUnique.mockResolvedValue({ companyId: "c1", id: ID, payPaidAt: null });
+    expect(await setRecordPayBonus(ID, 50)).toEqual({ success: true });
+    expect(prismaMock.dailyWorkRecord.update).toHaveBeenCalledWith({ where: { id: ID }, data: { payBonus: 50 } });
+    await setRecordPayBonus(ID, 0);
+    expect(prismaMock.dailyWorkRecord.update).toHaveBeenLastCalledWith({ where: { id: ID }, data: { payBonus: null } });
+    expect(revalidatePathMock).toHaveBeenCalledWith("/", "layout");
   });
 });
 

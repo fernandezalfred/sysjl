@@ -6,10 +6,11 @@ import { Fragment, useRef, useState } from "react";
 import { LabeledAmount } from "@/components/sale-records/LabeledAmount";
 import { ProductCell } from "@/components/sale-records/ProductCell";
 import { formatCurrency } from "@/lib/money/pricing";
-import { recordPay } from "@/lib/money/seller-pay";
+import { recordBonus, recordPay } from "@/lib/money/seller-pay";
 import { DayHeaderButton } from "@/components/sale-records/DayHeaderButton";
 import { newRecordDefaults, toEditableRecord } from "@/lib/editable-record";
 import { UserCell } from "@/components/sale-records/UserCell";
+import { PayBonusButton } from "@/components/sale-records/PayBonusButton";
 import { PayPaidToggle } from "@/components/sale-records/PayPaidToggle";
 import {
   buildNetProfitAfterPayByDate,
@@ -215,11 +216,13 @@ export function SaleRecordsSection({
                         <UserCell
                           name={<UserName name={row.userName} />}
                           pay={recordPay(row)}
+                          bonus={recordBonus(row)}
                           netProfit={netProfitOf(row)}
                           showPay={canSeePay(row)}
                           payEnabled={row.payEnabled}
                           payPaid={row.payPaid}
                           payToggle={isAdmin ? <PayPaidToggle row={row} t={t} /> : undefined}
+                          bonusControl={isAdmin ? <PayBonusButton row={row} t={t} /> : undefined}
                           t={t}
                         />
                       ) : (
@@ -286,11 +289,13 @@ export function SaleRecordsSection({
                           </div>
                         }
                         pay={recordPay(row)}
+                        bonus={recordBonus(row)}
                         netProfit={netProfitOf(row)}
                         showPay={canSeePay(row)}
                         payEnabled={row.payEnabled}
                         payPaid={row.payPaid}
                         payToggle={isAdmin ? <PayPaidToggle row={row} t={t} /> : undefined}
+                        bonusControl={isAdmin ? <PayBonusButton row={row} t={t} /> : undefined}
                         t={t}
                       />
                     ) : (

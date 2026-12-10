@@ -58,6 +58,7 @@ const record = (overrides: Partial<SaleRecord>): SaleRecord => ({
   payPaid: false,
   payEnabled: true,
   payRules: null,
+  payBonus: 0,
   totalSold: 8,
   createdAt: "2026-10-27T10:00:00.000Z",
   date: "2026-10-27",

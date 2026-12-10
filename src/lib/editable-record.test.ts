@@ -14,6 +14,7 @@ function day(userId: string, date: string, createdAt: string, values: { queso: n
     payPaid: false,
     payEnabled: true,
     payRules: null,
+    payBonus: 0,
     createdAt,
     date,
     userId,

@@ -16,6 +16,7 @@ const sale = (userId: string, date: string, totalSold: number): SaleRecord => ({
   payPaid: false,
   payEnabled: true,
   payRules: null,
+  payBonus: 0,
   totalSold,
   createdAt: `${date}T20:00:00.000Z`,
   date,

@@ -12,6 +12,8 @@ export interface SaleRecord {
   payEnabled: boolean;
   // The pay rules snapshotted on the record; null on older records (defaults).
   payRules: SellerPayRules | null;
+  // The bonus the admin added to this day's Pago (whole Bs); 0 = none.
+  payBonus: number;
   createdAt: string;
   date: string;
   userId: string;
@@ -42,6 +44,7 @@ export interface DailyRecordRow {
   payPaid: boolean;
   payEnabled: boolean;
   payRules: SellerPayRules | null;
+  payBonus: number;
   createdAt: string;
   date: string;
   userId: string;

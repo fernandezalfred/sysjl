@@ -103,3 +103,35 @@ export function errorAlert(t: TranslateFn, message: string): void {
     customClass: { confirmButton: `${BUTTON} bg-foreground text-background hover:opacity-90` },
   });
 }
+
+interface AmountPromptOptions {
+  title: string;
+  text: string;
+  // The amount the field starts with.
+  value: number;
+  confirmText: string;
+  // Shown under the field when it isn't a whole number of 0 or more.
+  invalidText: string;
+}
+
+// Asks for a whole amount of Bs (0 or more); resolves to it, or null when cancelled.
+export async function amountPrompt(t: TranslateFn, { title, text, value, confirmText, invalidText }: AmountPromptOptions): Promise<number | null> {
+  const result = await popup.fire({
+    target: clickableTarget(),
+    title,
+    text,
+    input: "number",
+    inputValue: String(value),
+    inputAttributes: { min: "0", step: "1", inputmode: "numeric" },
+    inputValidator: (raw) => (/^\d+$/.test(String(raw).trim()) ? null : invalidText),
+    showCancelButton: true,
+    confirmButtonText: confirmText,
+    cancelButtonText: t("alert.cancel"),
+    customClass: {
+      confirmButton: `${BUTTON} bg-violet-600 text-white hover:bg-violet-700`,
+      cancelButton: CANCEL_BUTTON,
+      input: "text-base",
+    },
+  });
+  return result.isConfirmed ? Number(String(result.value).trim()) : null;
+}

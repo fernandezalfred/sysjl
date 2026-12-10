@@ -1,13 +1,16 @@
 import type { ReactNode } from "react";
 import { NetProfitLine } from "@/components/sale-records/NetProfitLine";
+import { PayBonusMark } from "@/components/sale-records/PayBonusMark";
 import { formatCurrency } from "@/lib/money/pricing";
 import type { TranslateFn } from "@/lib/i18n/translations";
 
 interface UserCellProps {
   // The seller's name (with any controls next to it, like the card's Edit button).
   name: ReactNode;
-  // The record's Pago (recordPay: its Total venta under its own pay rules).
+  // The record's Pago (recordPay: its Total venta under its own pay rules, plus its bonus).
   pay: number;
+  // The bonus included in pay (recordBonus); 0 = none. Shown as a violet "Bono" mark.
+  bonus: number;
   // The record's Neto; null when the viewer may not see cost data.
   netProfit: number | null;
   // Whether the viewer may see this row's Pago (admins: every row; sellers: their own).
@@ -19,6 +22,8 @@ interface UserCellProps {
   // Admins: the clickable status pill that marks the pay as paid / not paid (replaces
   // the plain pill in the Pago line).
   payToggle?: ReactNode;
+  // Admins: the button that adds or changes the day's bonus (replaces the plain mark).
+  bonusControl?: ReactNode;
   t: TranslateFn;
 }
 
@@ -28,12 +33,12 @@ interface UserCellProps {
 // tooltip / screen-reader text). Without it: the name, then just the "Pago" line.
 // Callers use it for every signed-in viewer on every row (admins get the subtraction,
 // sellers the name and, on their own rows, the Pago).
-export function UserCell({ name, pay, netProfit, showPay, payEnabled, payPaid, payToggle, t }: UserCellProps) {
+export function UserCell({ name, pay, bonus, netProfit, showPay, payEnabled, payPaid, payToggle, bonusControl, t }: UserCellProps) {
   if (netProfit === null) {
     return (
       <>
         {name}
-        {showPay && payEnabled ? <SellerPayBadge amount={pay} paid={payPaid} t={t} /> : null}
+        {showPay && payEnabled ? <SellerPayBadge amount={pay} bonus={bonus} paid={payPaid} t={t} /> : null}
       </>
     );
   }
@@ -51,13 +56,15 @@ export function UserCell({ name, pay, netProfit, showPay, payEnabled, payPaid, p
     <div>
       <NetProfitLine amount={netProfit} t={t} />
       <div className="flex items-center justify-between gap-3 whitespace-nowrap text-xs font-normal text-foreground/70">
-        <span className="flex items-center gap-1.5">
+        <span className="flex flex-wrap items-center gap-1.5">
           {t("cell.pay")}
           {payToggle ?? <PayStatusPill paid={payPaid} t={t} />}
+          {bonusControl ?? (bonus > 0 ? <PayBonusMark amount={bonus} t={t} /> : null)}
         </span>
         <span className="flex items-baseline gap-1.5">
           <span className="text-amount font-bold text-foreground/70">−</span>
           <strong
+            title={bonus > 0 ? t("pay.bonusIncluded", { amount: formatCurrency(bonus) }) : undefined}
             className={`text-amount font-semibold tabular-nums ${
               payPaid ? "text-emerald-700 line-through dark:text-emerald-400" : "text-sky-700 dark:text-sky-400"
             }`}
@@ -81,8 +88,8 @@ export function UserCell({ name, pay, netProfit, showPay, payEnabled, payPaid, p
 }
 
 // A seller's own Pago for the day, as a colored badge: green with a check once the admin
-// marked it paid, amber while it's still owed.
-function SellerPayBadge({ amount, paid, t }: { amount: number; paid: boolean; t: TranslateFn }) {
+// marked it paid, amber while it's still owed; with the "Bono" mark when it includes one.
+function SellerPayBadge({ amount, bonus, paid, t }: { amount: number; bonus: number; paid: boolean; t: TranslateFn }) {
   const tone = paid
     ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
     : "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300";
@@ -94,6 +101,7 @@ function SellerPayBadge({ amount, paid, t }: { amount: number; paid: boolean; t:
         <strong className="text-base font-bold tabular-nums">{formatCurrency(amount)}</strong>
       </span>
       <PayStatusPill paid={paid} t={t} />
+      {bonus > 0 ? <PayBonusMark amount={bonus} t={t} /> : null}
     </div>
   );
 }
