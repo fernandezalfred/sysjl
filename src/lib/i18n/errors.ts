@@ -46,7 +46,7 @@ const ERROR_KEYS: Record<string, DictionaryKey> = {
   "Record not found.": "error.recordNotFound",
   "This day has no pay.": "error.dayHasNoPay",
   "Bonus must be a whole number of Bs.": "error.bonusInvalid",
-  "Bonus must be 0 or more.": "error.bonusMin",
+  "Discount can't be more than the day's pay.": "error.bonusTooNegative",
   "Bonus is too large.": "error.bonusTooLarge",
   "This day's pay is already paid.": "error.bonusDayPaid",
   "Pay values must be whole numbers.": "error.payWholeNumbers",

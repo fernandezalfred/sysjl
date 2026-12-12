@@ -47,7 +47,7 @@ export interface PayableRecord {
   payEnabled?: boolean | null;
   // The rules snapshotted on the record when it was created; missing on older records.
   payRules?: SellerPayRules | null;
-  // A bonus the admin added to this day's pay (whole Bs); missing = none.
+  // A bonus the admin added to this day's pay (whole Bs; negative = a discount); missing = none.
   payBonus?: number | null;
 }
 
@@ -55,15 +55,16 @@ export function hasPay(record: { payEnabled?: boolean | null }): boolean {
   return record.payEnabled !== false;
 }
 
-// The record's bonus (0 when none, or on a day with no pay).
+// The record's bonus (negative = a discount; 0 when none, or on a day with no pay).
 export function recordBonus(record: PayableRecord): number {
-  return hasPay(record) ? Math.max(0, record.payBonus ?? 0) : 0;
+  return hasPay(record) ? (record.payBonus ?? 0) : 0;
 }
 
-// The record's Pago: sellerPay of its Total venta with its own rules plus its bonus, or
-// 0 on a day with no pay.
+// The record's Pago: sellerPay of its Total venta with its own rules plus its bonus
+// (never below 0), or 0 on a day with no pay.
 export function recordPay(record: PayableRecord): number {
-  return hasPay(record) ? sellerPay(record.totalSold, record.payRules ?? DEFAULT_PAY_RULES) + recordBonus(record) : 0;
+  if (!hasPay(record)) return 0;
+  return Math.max(0, sellerPay(record.totalSold, record.payRules ?? DEFAULT_PAY_RULES) + recordBonus(record));
 }
 
 // Neto minus the seller's pay for the same record, as written under the

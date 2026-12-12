@@ -110,20 +110,22 @@ interface AmountPromptOptions {
   // The amount the field starts with.
   value: number;
   confirmText: string;
-  // Shown under the field when it isn't a whole number of 0 or more.
+  // Shown under the field when it isn't a whole number of 0 or more (or any whole number
+  // with allowNegative).
   invalidText: string;
+  allowNegative?: boolean;
 }
 
 // Asks for a whole amount of Bs (0 or more); resolves to it, or null when cancelled.
-export async function amountPrompt(t: TranslateFn, { title, text, value, confirmText, invalidText }: AmountPromptOptions): Promise<number | null> {
+export async function amountPrompt(t: TranslateFn, { title, text, value, confirmText, invalidText, allowNegative = false }: AmountPromptOptions): Promise<number | null> {
   const result = await popup.fire({
     target: clickableTarget(),
     title,
     text,
     input: "number",
     inputValue: String(value),
-    inputAttributes: { min: "0", step: "1", inputmode: "numeric" },
-    inputValidator: (raw) => (/^\d+$/.test(String(raw).trim()) ? null : invalidText),
+    inputAttributes: allowNegative ? { step: "1" } : { min: "0", step: "1", inputmode: "numeric" },
+    inputValidator: (raw) => ((allowNegative ? /^-?\d+$/ : /^\d+$/).test(String(raw).trim()) ? null : invalidText),
     showCancelButton: true,
     confirmButtonText: confirmText,
     cancelButtonText: t("alert.cancel"),

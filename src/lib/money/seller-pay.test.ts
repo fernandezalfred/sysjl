@@ -66,6 +66,12 @@ describe("recordPay with a bonus", () => {
     expect(recordBonus({ totalSold: 3000, payBonus: 50 })).toBe(50);
   });
 
+  it("takes a negative bonus off as a discount, never below 0", () => {
+    expect(recordPay({ totalSold: 3000, payBonus: -50 })).toBe(150);
+    expect(recordBonus({ totalSold: 3000, payBonus: -50 })).toBe(-50);
+    expect(recordPay({ totalSold: 2500, payBonus: -500 })).toBe(0);
+  });
+
   it("ignores a missing bonus and a day with no pay", () => {
     expect(recordBonus({ totalSold: 3000, payBonus: null })).toBe(0);
     expect(recordPay({ totalSold: 3000, payBonus: 50, payEnabled: false })).toBe(0);

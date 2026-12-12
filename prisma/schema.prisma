@@ -143,7 +143,7 @@ model DailyWorkRecord {
   // The company's pay rules when the record was created, never changed after; unset
   // on older records, which use the defaults.
   payRules           PayRules?
-  // A bonus (whole Bs) the admin added to this day's Pago; unset or 0 = no bonus.
+  // A bonus (whole Bs) the admin added to this day's Pago (negative = a discount); unset or 0 = no bonus.
   payBonus           Int?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt

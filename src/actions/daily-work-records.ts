@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { authErrorState, requireAdminAccess, requireCompanyAccess, type Access } from "@/lib/auth/access";
 import { formatBusinessDateKey } from "@/lib/dates";
 import { getCurrentProductPrices } from "@/lib/money/product-prices";
-import { DEFAULT_PAY_RULES } from "@/lib/money/seller-pay";
+import { DEFAULT_PAY_RULES, sellerPay } from "@/lib/money/seller-pay";
 import { repeatLastGrainDay } from "@/lib/repeat-grain-day";
 import { NOT_SETTLED } from "@/lib/pay-advance-filters";
 import { PAY_ENABLED, PAY_NOT_PAID } from "@/lib/pay-filters";
@@ -289,11 +289,11 @@ const MAX_PAY_BONUS = 10000;
 const payBonusSchema = z
   .number("Bonus must be a whole number of Bs.")
   .int("Bonus must be a whole number of Bs.")
-  .min(0, "Bonus must be 0 or more.")
   .max(MAX_PAY_BONUS, "Bonus is too large.");
 
-// Admin only: sets the bonus added to one day's Pago (0 removes it). Not on a day with
-// no pay, nor on one already marked paid (its paid amount would change).
+// Admin only: sets the bonus added to one day's Pago (0 removes it; a negative amount is a
+// discount, at most the day's pay). Not on a day with no pay, nor on one already marked
+// paid (its paid amount would change).
 export async function setRecordPayBonus(recordId: string, amount: number): Promise<ActionState> {
   try {
     const access = await requireAdminAccess();
@@ -316,10 +316,13 @@ export async function setRecordPayBonus(recordId: string, amount: number): Promi
     if (existing.payPaidAt) {
       return { success: false, error: "This day's pay is already paid." };
     }
+    if (parsed.data < 0 && -parsed.data > sellerPay(existing.totalSold, existing.payRules ?? DEFAULT_PAY_RULES)) {
+      return { success: false, error: "Discount can't be more than the day's pay." };
+    }
 
     await prisma.dailyWorkRecord.update({
       where: { id: existing.id },
-      data: { payBonus: parsed.data > 0 ? parsed.data : null },
+      data: { payBonus: parsed.data !== 0 ? parsed.data : null },
     });
 
     refreshPanel();

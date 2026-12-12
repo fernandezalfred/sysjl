@@ -525,9 +525,8 @@ describe("setRecordPayBonus", () => {
     expect(prismaMock.dailyWorkRecord.update).not.toHaveBeenCalled();
   });
 
-  it("rejects a negative, fractional or huge bonus", async () => {
+  it("rejects a fractional or huge bonus", async () => {
     authMock.mockResolvedValue(ADMIN_SESSION);
-    expect(await setRecordPayBonus(ID, -5)).toEqual({ success: false, error: "Bonus must be 0 or more." });
     expect(await setRecordPayBonus(ID, 2.5)).toEqual({ success: false, error: "Bonus must be a whole number of Bs." });
     expect(await setRecordPayBonus(ID, 10001)).toEqual({ success: false, error: "Bonus is too large." });
     expect(prismaMock.dailyWorkRecord.findUnique).not.toHaveBeenCalled();
@@ -558,6 +557,16 @@ describe("setRecordPayBonus", () => {
     await setRecordPayBonus(ID, 0);
     expect(prismaMock.dailyWorkRecord.update).toHaveBeenLastCalledWith({ where: { id: ID }, data: { payBonus: null } });
     expect(revalidatePathMock).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("saves a negative amount as a discount, up to the day's pay", async () => {
+    authMock.mockResolvedValue(ADMIN_SESSION);
+    prismaMock.dailyWorkRecord.findUnique.mockResolvedValue({ companyId: "c1", id: ID, payPaidAt: null, totalSold: 2500, payRules: null });
+    expect(await setRecordPayBonus(ID, -50)).toEqual({ success: true });
+    expect(prismaMock.dailyWorkRecord.update).toHaveBeenCalledWith({ where: { id: ID }, data: { payBonus: -50 } });
+    expect(await setRecordPayBonus(ID, -150)).toEqual({ success: true });
+    expect(await setRecordPayBonus(ID, -151)).toEqual({ success: false, error: "Discount can't be more than the day's pay." });
+    expect(prismaMock.dailyWorkRecord.update).toHaveBeenCalledTimes(2);
   });
 });
 

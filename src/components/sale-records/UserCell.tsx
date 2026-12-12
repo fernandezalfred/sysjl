@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { NetProfitLine } from "@/components/sale-records/NetProfitLine";
-import { PayBonusMark } from "@/components/sale-records/PayBonusMark";
+import { bonusLabel, PayBonusMark } from "@/components/sale-records/PayBonusMark";
 import { formatCurrency } from "@/lib/money/pricing";
 import type { TranslateFn } from "@/lib/i18n/translations";
 
@@ -9,7 +9,8 @@ interface UserCellProps {
   name: ReactNode;
   // The record's Pago (recordPay: its Total venta under its own pay rules, plus its bonus).
   pay: number;
-  // The bonus included in pay (recordBonus); 0 = none. Shown as a violet "Bono" mark.
+  // The bonus included in pay (recordBonus); 0 = none, negative = a discount. Shown as a
+  // violet gift mark (red "−" for a discount).
   bonus: number;
   // The record's Neto; null when the viewer may not see cost data.
   netProfit: number | null;
@@ -59,12 +60,12 @@ export function UserCell({ name, pay, bonus, netProfit, showPay, payEnabled, pay
         <span className="flex flex-wrap items-center gap-1.5">
           {t("cell.pay")}
           {payToggle ?? <PayStatusPill paid={payPaid} t={t} />}
-          {bonusControl ?? (bonus > 0 ? <PayBonusMark amount={bonus} t={t} /> : null)}
+          {bonusControl ?? (bonus !== 0 ? <PayBonusMark amount={bonus} t={t} /> : null)}
         </span>
         <span className="flex items-baseline gap-1.5">
           <span className="text-amount font-bold text-foreground/70">−</span>
           <strong
-            title={bonus > 0 ? t("pay.bonusIncluded", { amount: formatCurrency(bonus) }) : undefined}
+            title={bonus !== 0 ? bonusLabel(bonus, t) : undefined}
             className={`text-amount font-semibold tabular-nums ${
               payPaid ? "text-emerald-700 line-through dark:text-emerald-400" : "text-sky-700 dark:text-sky-400"
             }`}
@@ -101,7 +102,7 @@ function SellerPayBadge({ amount, bonus, paid, t }: { amount: number; bonus: num
         <strong className="text-base font-bold tabular-nums">{formatCurrency(amount)}</strong>
       </span>
       <PayStatusPill paid={paid} t={t} />
-      {bonus > 0 ? <PayBonusMark amount={bonus} t={t} /> : null}
+      {bonus !== 0 ? <PayBonusMark amount={bonus} t={t} /> : null}
     </div>
   );
 }
