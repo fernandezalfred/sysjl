@@ -375,7 +375,15 @@ export function SaleRecordsSection({
             t={t}
           />
         ) : (
-          <EditRecordForm key={formKey} record={mode.record} onSaved={close} onCancel={close} t={t} />
+          <EditRecordForm
+            key={formKey}
+            record={mode.record}
+            onSaved={close}
+            onCancel={close}
+            isAdmin={isAdmin}
+            activeUsers={activeUsers}
+            t={t}
+          />
         )}
       </dialog>
     </section>

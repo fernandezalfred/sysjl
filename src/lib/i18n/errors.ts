@@ -49,6 +49,7 @@ const ERROR_KEYS: Record<string, DictionaryKey> = {
   "Discount can't be more than the day's pay.": "error.bonusTooNegative",
   "Bonus is too large.": "error.bonusTooLarge",
   "This day's pay is already paid.": "error.bonusDayPaid",
+  "Can't change the user of a paid day.": "error.userDayPaid",
   "Pay values must be whole numbers.": "error.payWholeNumbers",
   "Pay value is too large.": "error.payValueTooLarge",
   "Base pay must be 0 or more.": "error.basePayMin",

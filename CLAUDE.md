@@ -48,7 +48,7 @@ A map of what exists today and where it lives. `project-overview.md` has the rul
   - Per row: Queso/Yogurt taken/left/sold, Leche y Mote (loser in red, admins see the gap to the winner as a negative amount, e.g. "-Bs 120"), Total venta (daily winner in green), seller pay (Pago) pill — admin toggles Pagar / ✓ Pagado; admin "+" icon next to it adds a bonus to that day's Pago (popup, 0 removes it, a negative number is a discount of at most the day's pay, not once the day is paid; `setRecordPayBonus`, `PayBonusButton`), shown to admin and seller as a small violet gift icon (a red "−" for a discount), the amount in its tooltip (`PayBonusMark`; the add button is a dashed "+" icon, so the cell never grows) and counted in Pago everywhere (`recordBonus` / `recordPay`); Neto − Pago under the name for admins
   - A new record opens with Queso Sacó, Yogurt Sacó, Leche litros and Bs por litro from the last created record (the admin's: the company's, then the picked seller's own; `newRecordDefaults` in `src/lib/editable-record.ts`); everything else blank. With no records at all: Yogurt Sacó 24, Leche 30 litros, Bs 7 per liter
   - Sellers see and edit only their own records
-  - A new record is dated today; editing one can change its date (not to a future day, nor to a day that seller already has)
+  - A new record is dated today; editing one can change its date (not to a future day, nor to a day that seller already has) and, for admins, its user (an active one of the company without a record that day; not once the day is paid)
 - **Prices & Costs** (PRICES, bottom): Queso/Yogurt sale price and purchase cost. `src/components/admin/product-pricing/`, `src/actions/product-prices.ts`
 
 ### Admin pages

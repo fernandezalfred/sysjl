@@ -3,7 +3,9 @@ import type { DailyRecordRow, DailyWorkRecordRow } from "@/types/daily-records";
 export function toEditableRecord(row: DailyRecordRow): DailyWorkRecordRow {
   return {
     id: row.workRecordId,
+    userId: row.userId,
     userName: row.userName,
+    payPaid: row.payPaid,
     date: row.date,
     quesoTaken: row.queso.taken,
     quesoRemaining: row.queso.remaining,

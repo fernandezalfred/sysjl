@@ -74,7 +74,10 @@ export interface DailyRecordsData {
 }
 export interface DailyWorkRecordRow {
   id: string;
+  userId: string;
   userName: string;
+  // A paid day keeps its user (see updateDailyWorkRecord).
+  payPaid: boolean;
   date: string;
   quesoTaken: number;
   quesoRemaining: number;

@@ -347,6 +347,7 @@ describe("updateDailyWorkRecord", () => {
     expect(prismaMock.dailyWorkRecord.update).toHaveBeenCalledWith({
       where: { id: "dd0000000000000000000001" },
       data: {
+        userId: "aa0000000000000000000001",
         date: new Date("2026-10-27T00:00:00.000Z"),
         quesoTaken: 80,
         quesoRemaining: 12,
@@ -448,6 +449,78 @@ describe("updateDailyWorkRecord", () => {
     expect(await setRecordPayPaid("dd0000000000000000000001", true)).toEqual({ success: false, error: "Record not found." });
     expect(prismaMock.dailyWorkRecord.update).not.toHaveBeenCalled();
     expect(prismaMock.dailyWorkRecord.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateDailyWorkRecord changing the user", () => {
+  const OLD_USER = "aa0000000000000000000001";
+  const NEW_USER = "aa0000000000000000000002";
+  const RECORD = {
+    companyId: "c1", id: "dd0000000000000000000001",
+    userId: OLD_USER,
+    date: new Date("2026-10-27T00:00:00.000Z"),
+    payPaidAt: null as Date | null,
+  };
+  const edit = (userId: string) =>
+    updateDailyWorkRecord({ success: false }, formData({ ...VALID_FIELDS, recordId: RECORD.id, userId }));
+
+  beforeEach(() => {
+    authMock.mockResolvedValue(ADMIN_SESSION);
+    prismaMock.dailyWorkRecord.findUnique.mockReset();
+    prismaMock.user.findUnique.mockReset();
+    prismaMock.dailyWorkRecord.findUnique.mockResolvedValueOnce(RECORD).mockResolvedValue(null);
+    prismaMock.user.findUnique.mockResolvedValue({ id: NEW_USER, isActive: true, companyId: "c1" });
+  });
+
+  it("lets an admin hand the record to another seller of the company", async () => {
+    expect(await edit(NEW_USER)).toEqual({ success: true });
+    expect(prismaMock.dailyWorkRecord.findUnique).toHaveBeenLastCalledWith({
+      where: { userId_date: { userId: NEW_USER, date: RECORD.date } },
+    });
+    expect(prismaMock.dailyWorkRecord.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ userId: NEW_USER }) }),
+    );
+  });
+
+  it("refuses a seller who already has a record that day", async () => {
+    prismaMock.dailyWorkRecord.findUnique.mockResolvedValue({ id: "dd0000000000000000000002" });
+    expect(await edit(NEW_USER)).toEqual({ success: false, error: "You already have a record for this date." });
+    expect(prismaMock.dailyWorkRecord.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a malformed, deactivated or other company's user", async () => {
+    for (const user of [
+      { id: NEW_USER, isActive: false, companyId: "c1" },
+      { id: NEW_USER, isActive: true, companyId: "c2" },
+    ]) {
+      prismaMock.dailyWorkRecord.findUnique.mockResolvedValueOnce(RECORD);
+      prismaMock.user.findUnique.mockResolvedValue(user);
+      expect(await edit(NEW_USER)).toEqual({ success: false, error: "User not found." });
+    }
+    prismaMock.dailyWorkRecord.findUnique.mockReset().mockResolvedValueOnce(RECORD);
+    expect(await edit("nope")).toEqual({ success: false, error: "User not found." });
+    expect(prismaMock.dailyWorkRecord.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses changing the user of a paid day, but not its other edits", async () => {
+    const paid = { ...RECORD, payPaidAt: new Date("2026-10-28T00:00:00.000Z") };
+    prismaMock.dailyWorkRecord.findUnique.mockReset().mockResolvedValue(paid);
+    expect(await edit(NEW_USER)).toEqual({ success: false, error: "Can't change the user of a paid day." });
+    expect(prismaMock.dailyWorkRecord.update).not.toHaveBeenCalled();
+    expect(await edit(OLD_USER)).toEqual({ success: true });
+  });
+
+  it("keeps an unchanged user without checking they're still active", async () => {
+    expect(await edit(OLD_USER)).toEqual({ success: true });
+    expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("ignores a user sent by a seller", async () => {
+    authMock.mockResolvedValue(SESSION);
+    expect(await edit(NEW_USER)).toEqual({ success: true });
+    expect(prismaMock.dailyWorkRecord.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ userId: OLD_USER }) }),
+    );
   });
 });
 

@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useState } from "react";
 import { deleteDailyWorkRecord, updateDailyWorkRecord } from "@/actions/daily-work-records";
 import type { ActionState } from "@/types/actions";
-import { RecordFormFields } from "@/components/sale-records/RecordFormFields";
+import { FIELD_STATE_CLASS, RecordFormFields } from "@/components/sale-records/RecordFormFields";
 import type { TranslateFn } from "@/lib/i18n/translations";
 import type { DailyWorkRecordRow } from "@/types/daily-records";
 import { useSubmitWithoutReset } from "@/hooks/useSubmitWithoutReset";
@@ -31,10 +31,60 @@ interface EditRecordFormProps {
   record: DailyWorkRecordRow;
   onSaved: () => void;
   onCancel: () => void;
+  isAdmin: boolean;
+  activeUsers: { id: string; name: string }[];
   t: TranslateFn;
 }
 
-export function EditRecordForm({ record, onSaved, onCancel, t }: EditRecordFormProps) {
+// An admin can hand the record to another user; a seller's own record, or a day already
+// paid, shows the name locked (a disabled field is never submitted).
+function RecordUserField({
+  record,
+  isAdmin,
+  activeUsers,
+  t,
+}: Pick<EditRecordFormProps, "record" | "isAdmin" | "activeUsers" | "t">) {
+  // The record's user may be deactivated: keep them as an option so nothing changes by itself.
+  const users = activeUsers.some((user) => user.id === record.userId)
+    ? activeUsers
+    : [{ id: record.userId, name: record.userName }, ...activeUsers];
+
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor="edit-record-user" className="text-xs font-medium text-foreground/70">
+        {t("records.userLabel")}
+      </label>
+      {isAdmin && !record.payPaid ? (
+        <select
+          id="edit-record-user"
+          name="userId"
+          required
+          defaultValue={record.userId}
+          className={`rounded-lg border border-foreground/20 bg-background px-3 py-2.5 text-base ${FIELD_STATE_CLASS}`}
+        >
+          {users.map((user) => (
+            <option key={user.id} value={user.id}>
+              {user.name}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <input
+          id="edit-record-user"
+          type="text"
+          value={record.userName}
+          disabled
+          className="cursor-not-allowed rounded-lg border border-foreground/10 bg-foreground/10 px-3 py-2.5 text-base text-foreground/60"
+        />
+      )}
+      {isAdmin && record.payPaid ? (
+        <p className="text-xs text-foreground/60">{t("error.userDayPaid")}</p>
+      ) : null}
+    </div>
+  );
+}
+
+export function EditRecordForm({ record, onSaved, onCancel, isAdmin, activeUsers, t }: EditRecordFormProps) {
   const [state, formAction, pending] = useActionState(updateDailyWorkRecord, initialState);
   const handleSubmit = useSubmitWithoutReset(formAction);
   useSuccessToast(state, t("toast.recordUpdated"));
@@ -63,19 +113,7 @@ export function EditRecordForm({ record, onSaved, onCancel, t }: EditRecordFormP
   return (
     <form onSubmit={handleSubmit} onInvalid={handleInvalid} className="flex flex-col gap-3">
       <input type="hidden" name="recordId" value={record.id} />
-      {/* Disabled: a record's seller can't be changed on edit, and a disabled field is never submitted. */}
-      <div className="flex flex-col gap-1">
-        <label htmlFor="edit-record-user" className="text-xs font-medium text-foreground/70">
-          {t("records.userLabel")}
-        </label>
-        <input
-          id="edit-record-user"
-          type="text"
-          value={record.userName}
-          disabled
-          className="cursor-not-allowed rounded-lg border border-foreground/10 bg-foreground/10 px-3 py-2.5 text-base text-foreground/60"
-        />
-      </div>
+      <RecordUserField record={record} isAdmin={isAdmin} activeUsers={activeUsers} t={t} />
       <RecordFormFields defaultValues={record} t={t} />
 
       {state.error ? (

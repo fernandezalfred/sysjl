@@ -98,6 +98,24 @@ async function resolveTargetUserId(access: Access, formData: FormData): Promise<
   return { userId: target.id };
 }
 
+// The user an edited record ends up with: an admin can hand it to another active user of
+// the company, unless its pay was already paid (that money went to the current user).
+// Left as is for a seller, or when the user wasn't changed (who may be deactivated).
+async function resolveEditedUserId(
+  access: Access,
+  record: { userId: string; payPaidAt: Date | null },
+  formData: FormData,
+): Promise<TargetUserResult> {
+  const picked = formData.get("userId");
+  if (!access.isAdmin || picked === null || picked === record.userId) {
+    return { userId: record.userId };
+  }
+  if (record.payPaidAt) {
+    return { error: "Can't change the user of a paid day." };
+  }
+  return resolveTargetUserId(access, formData);
+}
+
 // A record of the acting company, and the acting user's own unless they're an admin.
 // Another company's record reads as not found.
 function canChangeRecord(access: Access, record: { userId: string; companyId: string | null }): boolean {
@@ -197,11 +215,17 @@ export async function updateDailyWorkRecord(
       return { success: false, error: "Record not found." };
     }
 
-    // One record per seller per day: moving it onto a day the seller already has is refused.
+    const owner = await resolveEditedUserId(access, existing, formData);
+    if ("error" in owner) {
+      return { success: false, error: owner.error };
+    }
+    const { userId } = owner;
+
+    // One record per seller per day: moving it onto a day that seller already has is refused.
     const date = parseRecordDate(parsed.data.date);
-    if (date.getTime() !== existing.date.getTime()) {
+    if (userId !== existing.userId || date.getTime() !== existing.date.getTime()) {
       const clash = await prisma.dailyWorkRecord.findUnique({
-        where: { userId_date: { userId: existing.userId, date } },
+        where: { userId_date: { userId, date } },
       });
       if (clash) {
         return { success: false, error: "You already have a record for this date." };
@@ -211,6 +235,7 @@ export async function updateDailyWorkRecord(
     await prisma.dailyWorkRecord.update({
       where: { id: existing.id },
       data: {
+        userId,
         date,
         quesoTaken: parsed.data.quesoTaken,
         quesoRemaining: parsed.data.quesoRemaining,
