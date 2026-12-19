@@ -6,12 +6,8 @@ const { prismaMock } = vi.hoisted(() => ({
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 
-import {
-  buildDailyRecords,
-  getDailyRecordsData,
-  recordsVisibleTo,
-  toSellerView,
-} from "@/lib/daily-records";
+import { buildDailyRecords, getDailyRecordsData } from "@/lib/daily-records";
+import { recordsVisibleTo, toSellerView } from "@/lib/seller-view";
 import type { SaleRecord } from "@/types/daily-records";
 
 const MOCK_WORK_RECORDS = [

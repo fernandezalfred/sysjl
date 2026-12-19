@@ -55,6 +55,8 @@ Rules:
 
 Clicking a day header in Sale Records shows that day in the charts at the top of `/dashboard`.
 
+On `/dashboard` an admin can pick one worker ("Trabajador" filter in Sale Records, "Todos" by default) to see the panel exactly as that worker sees it: only their records in the charts and the table (no costs, Neto or margins), read-only, with their collected / owed / earned pay. The choice is kept in the URL (`?trabajador=`).
+
 ## 5. Products and Inputs
 
 | Item                        | How it's recorded                                                                                                            |

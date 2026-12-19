@@ -49,6 +49,7 @@ A map of what exists today and where it lives. `project-overview.md` has the rul
   - A new record opens with Queso Sacó, Yogurt Sacó, Leche litros and Bs por litro from the last created record (the admin's: the company's, then the picked seller's own; `newRecordDefaults` in `src/lib/editable-record.ts`); everything else blank. With no records at all: Yogurt Sacó 24, Leche 30 litros, Bs 7 per liter
   - Sellers see and edit only their own records
   - A new record is dated today; editing one can change its date (not to a future day, nor to a day that seller already has) and, for admins, its user (an active one of the company without a record that day; not once the day is paid)
+- **Worker filter** (admins): "Trabajador" chips ("Todos" + each active user or anyone with records, `workerFilterOptions`) in the Sale Records header; picking one shows the panel exactly as that worker sees it (only their rows in `toSellerView`, read-only, their Cobrado / Te falta cobrar / Ganancia total, no Prices & Costs), built in the browser from the admin's rows so the switch is instant (`DashboardPanel` in `src/components/dashboard/`, `workerView` in `src/lib/worker-filter.ts`); `?trabajador=<id>` keeps the choice on reload (`resolveWorkerFilter`). `recordsVisibleTo` / `toSellerView` live in the Prisma-free `src/lib/seller-view.ts`
 - **Prices & Costs** (PRICES, bottom): Queso/Yogurt sale price and purchase cost. `src/components/admin/product-pricing/`, `src/actions/product-prices.ts`
 
 ### Admin pages

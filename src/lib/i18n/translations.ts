@@ -9,6 +9,9 @@ export type TranslateFn = (key: string, vars?: TranslateVars) => string;
 
 const en = {
   "header.dashboard": "Dashboard",
+  "workerFilter.label": "Worker",
+  "workerFilter.all": "Everyone",
+  "workerFilter.viewing": "Showing {name}'s panel as they see it.",
   "header.manageUsers": "Manage users",
   "header.grains": "Grains",
   "header.companies": "Companies",
@@ -609,6 +612,9 @@ export type DictionaryKey = keyof typeof en;
 
 const es: Record<DictionaryKey, string> = {
   "header.dashboard": "Panel",
+  "workerFilter.label": "Trabajador",
+  "workerFilter.all": "Todos",
+  "workerFilter.viewing": "Viendo el panel de {name} tal como lo ve.",
   "header.manageUsers": "Gestionar usuarios",
   "header.grains": "Granos",
   "header.companies": "Empresas",

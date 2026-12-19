@@ -2,7 +2,7 @@
 
 import { dayShadeClass } from "@/components/ui/day-shade";
 import { LossMargin, loserBackgroundClass } from "@/components/sale-records/LossMargin";
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useRef, useState, type ReactNode } from "react";
 import { LabeledAmount } from "@/components/sale-records/LabeledAmount";
 import { ProductCell } from "@/components/sale-records/ProductCell";
 import { formatCurrency } from "@/lib/money/pricing";
@@ -37,6 +37,10 @@ interface SaleRecordsSectionProps {
   locale: Locale;
   unitCosts: UnitCosts | null;
   deductions: GrainsDeductions | null;
+  // An admin looking at one worker's view: no new record, no edit.
+  readOnly?: boolean;
+  // Admins: the "Trabajador" filter (and the picked worker's pay), under the heading.
+  filter?: ReactNode;
 }
 
 type Mode = { type: "create" } | { type: "edit"; record: DailyWorkRecordRow };
@@ -105,6 +109,8 @@ export function SaleRecordsSection({
   locale,
   unitCosts,
   deductions,
+  readOnly = false,
+  filter,
 }: SaleRecordsSectionProps) {
   const t: TranslateFn = (key, vars) => translate(locale, key, vars);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -140,6 +146,10 @@ export function SaleRecordsSection({
     return isAdmin || row.userId === currentUserId;
   }
 
+  function canEdit(row: DailyRecordRow): boolean {
+    return !readOnly && (isAdmin || row.userId === currentUserId);
+  }
+
   function openCreate() {
     setMode({ type: "create" });
     setFormKey((k) => k + 1);
@@ -161,14 +171,14 @@ export function SaleRecordsSection({
       {/* A named size container: table vs cards, and one vs two card columns, follow the
           width this section actually has (the panel sidebar takes part of the screen),
           not the screen width. */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2
           id="records-heading"
           className="text-sm font-medium uppercase tracking-wide text-foreground/70"
         >
           {t("saleRecords.heading")}
         </h2>
-        {currentUserId ? (
+        {currentUserId && !readOnly ? (
           <button
             type="button"
             onClick={openCreate}
@@ -178,6 +188,7 @@ export function SaleRecordsSection({
           </button>
         ) : null}
       </div>
+      {filter}
 
       {/* Full table only when the section is at least 70rem (1120px) wide: six columns
           kept on one line at the larger text sizes need about that much. */}
@@ -249,7 +260,7 @@ export function SaleRecordsSection({
                       <TotalRevenueCell row={row} t={t} />
                     </td>
                     <td className="px-4 py-2 text-right">
-                      {isAdmin || row.userId === currentUserId ? (
+                      {canEdit(row) ? (
                         <EditButton onClick={() => openEdit(row)} label={t("table.edit")} />
                       ) : null}
                     </td>
@@ -283,7 +294,7 @@ export function SaleRecordsSection({
                         name={
                           <div className="flex items-start gap-2">
                             <UserName name={row.userName} />
-                            {isAdmin || row.userId === currentUserId ? (
+                            {canEdit(row) ? (
                               <EditButton onClick={() => openEdit(row)} label={t("table.edit")} />
                             ) : null}
                           </div>

@@ -3,31 +3,32 @@ import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePageAccess } from "@/lib/auth/access";
 import { hasPermission } from "@/lib/auth/permissions";
-import { getDailyRecordsData, recordsVisibleTo, toSellerView } from "@/lib/daily-records";
+import { getDailyRecordsData } from "@/lib/daily-records";
+import { recordsVisibleTo, toSellerView } from "@/lib/seller-view";
 import { getNetProfitInputs } from "@/lib/money/net-profit";
 import { getCurrentProductPrices } from "@/lib/money/product-prices";
-import { latestWorkDay } from "@/lib/sales-charts";
+import { resolveWorkerFilter, workerFilterOptions, WORKER_FILTER_PARAM } from "@/lib/worker-filter";
 import { getT } from "@/lib/i18n/server";
 import { defaultT, type Locale, type TranslateFn } from "@/lib/i18n/translations";
 import { BUSINESS_TIME_ZONE } from "@/lib/dates";
-import { SaleRecordsSection } from "@/components/sale-records/SaleRecordsSection";
-import { SalesChartsSection } from "@/components/sales-charts/SalesChartsSection";
-import { SelectedDayProvider } from "@/components/sales-charts/SelectedDayProvider";
+import { DashboardPanel } from "@/components/dashboard/DashboardPanel";
 import { SetProductPriceForm } from "@/components/admin/product-pricing/SetProductPriceForm";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
 
-export default function Dashboard() {
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+export default function Dashboard({ searchParams }: { searchParams: SearchParams }) {
   return (
     <Suspense fallback={<DashboardSkeleton t={defaultT} />}>
-      <DashboardContent />
+      <DashboardContent searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function DashboardContent() {
+async function DashboardContent({ searchParams }: { searchParams: SearchParams }) {
   await connection();
-  const access = await requirePageAccess();
+  const [access, params] = await Promise.all([requirePageAccess(), searchParams]);
   const [data, activeUsers, { t, locale }] = await Promise.all([
     getDailyRecordsData(access.companyId),
     prisma.user.findMany({
@@ -40,6 +41,11 @@ async function DashboardContent() {
 
   const { isAdmin } = access;
   const canSetPrices = hasPermission(access, "PRICES");
+  // An admin can pick one worker ("Trabajador" chips) to see the panel exactly as that
+  // worker does; DashboardPanel builds that view in the browser from the admin's rows.
+  // The URL's choice is only the starting chip. Sellers never get the filter.
+  const workerOptions = isAdmin ? workerFilterOptions(data.dailyRecords, activeUsers) : [];
+  const initialWorker = isAdmin ? resolveWorkerFilter(params[WORKER_FILTER_PARAM], workerOptions) : null;
   // A seller only sees their own records (charts and table). Filtered here, after the
   // day's winner/loser was worked out against every seller, so others' rows never
   // reach the browser.
@@ -57,51 +63,50 @@ async function DashboardContent() {
   const deductions = netProfitInputs?.deductions ?? null;
 
   return (
-    <SelectedDayProvider defaultDay={latestWorkDay(dailyRecords)}>
-      <div className="flex flex-col gap-8">
-        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <h1 className="text-2xl font-semibold tracking-tight">{t("header.dashboard")}</h1>
-          <UpdatedAt iso={data.generatedAt} label={t("header.updated")} locale={locale} />
-        </header>
+    <div className="flex flex-col gap-8">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h1 className="text-2xl font-semibold tracking-tight">{t("header.dashboard")}</h1>
+        <UpdatedAt iso={data.generatedAt} label={t("header.updated")} locale={locale} />
+      </header>
 
-        <SalesChartsSection dailyRecords={dailyRecords} locale={locale} />
-
-        <SaleRecordsSection
-          dailyRecords={dailyRecords}
-          currentUserId={access.userId}
-          currentUserName={access.userName}
-          isAdmin={isAdmin}
-          activeUsers={activeUsers}
-          locale={locale}
-          unitCosts={unitCosts}
-          deductions={deductions}
-        />
-
-        {prices ? (
-          <section aria-labelledby="sale-prices-heading" className="flex flex-col gap-3">
-            <h2
-              id="sale-prices-heading"
-              className="text-sm font-medium uppercase tracking-wide text-foreground/70"
-            >
-              {t("adminProducts.heading")}
-            </h2>
-            <p className="text-sm text-foreground/70">{t("adminProducts.subheading")}</p>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <SetProductPriceForm
-                product="QUESO"
-                current={prices.QUESO}
-                locale={locale}
-              />
-              <SetProductPriceForm
-                product="YOGURT"
-                current={prices.YOGURT}
-                locale={locale}
-              />
-            </div>
-          </section>
-        ) : null}
-      </div>
-    </SelectedDayProvider>
+      <DashboardPanel
+        dailyRecords={dailyRecords}
+        currentUserId={access.userId}
+        currentUserName={access.userName}
+        isAdmin={isAdmin}
+        activeUsers={activeUsers}
+        locale={locale}
+        unitCosts={unitCosts}
+        deductions={deductions}
+        workerOptions={workerOptions}
+        initialWorkerId={initialWorker?.id ?? null}
+        adminOnly={
+          prices ? (
+            <section aria-labelledby="sale-prices-heading" className="flex flex-col gap-3">
+              <h2
+                id="sale-prices-heading"
+                className="text-sm font-medium uppercase tracking-wide text-foreground/70"
+              >
+                {t("adminProducts.heading")}
+              </h2>
+              <p className="text-sm text-foreground/70">{t("adminProducts.subheading")}</p>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <SetProductPriceForm
+                  product="QUESO"
+                  current={prices.QUESO}
+                  locale={locale}
+                />
+                <SetProductPriceForm
+                  product="YOGURT"
+                  current={prices.YOGURT}
+                  locale={locale}
+                />
+              </div>
+            </section>
+          ) : null
+        }
+      />
+    </div>
   );
 }
 

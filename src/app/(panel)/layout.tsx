@@ -4,16 +4,10 @@ import { auth } from "@/auth";
 import { getAccess } from "@/lib/auth/access";
 import { getT } from "@/lib/i18n/server";
 import { prisma } from "@/lib/prisma";
-import {
-  paidSellerPay,
-  pendingPayBySeller,
-  pendingSellerPay,
-  totalSellerPay,
-  type SellerPending,
-} from "@/lib/money/seller-pay";
+import { pendingPayBySeller, type SellerPending } from "@/lib/money/seller-pay";
+import { getSellerPayTotals } from "@/lib/money/seller-pay-totals";
 import { advancesBySeller, type SellerAdvances } from "@/lib/money/pay-advances";
 import { NOT_SETTLED } from "@/lib/pay-advance-filters";
-import type { SellerPayTotals } from "@/components/layout/SellerPayBar";
 import { PanelShell, type PanelAccess } from "@/components/layout/PanelShell";
 import { Footer } from "@/components/layout/Footer";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -37,7 +31,7 @@ async function PanelContent({ children }: { children: ReactNode }) {
   const [session, access, { t, locale }] = await Promise.all([auth(), getAccess(), getT()]);
   const isSuperAdmin = session?.user?.role === "SUPER_ADMIN";
   const [payTotals, adminPending, adminAdvances, company, companies] = await Promise.all([
-    access && !access.isAdmin ? getSellerPayTotals(access.userId) : null,
+    access && !access.isAdmin ? getSellerPayTotals(access.companyId, access.userId) : null,
     access?.isAdmin ? getPendingPayBySeller(access.companyId) : null,
     access?.isAdmin ? getAdvancesBySeller(access.companyId) : null,
     access ? prisma.company.findUnique({ where: { id: access.companyId }, select: { name: true } }) : null,
@@ -59,21 +53,6 @@ async function PanelContent({ children }: { children: ReactNode }) {
       <Footer t={t} />
     </PanelShell>
   );
-}
-
-// A seller's pay over every day they worked, split into what was already paid and what
-// the admin hasn't paid yet.
-async function getSellerPayTotals(userId: string): Promise<SellerPayTotals> {
-  const rows = await prisma.dailyWorkRecord.findMany({
-    where: { userId },
-    select: { totalSold: true, payPaidAt: true, payEnabled: true, payRules: true, payBonus: true },
-  });
-  const records = rows.map((r) => ({ userId, totalSold: r.totalSold, payPaid: Boolean(r.payPaidAt), payEnabled: r.payEnabled, payRules: r.payRules, payBonus: r.payBonus }));
-  return {
-    earned: totalSellerPay(records, userId),
-    paid: paidSellerPay(records, userId),
-    pending: pendingSellerPay(records, userId),
-  };
 }
 
 // Admins: what every seller of the company is still owed, for the header's dropdown.
