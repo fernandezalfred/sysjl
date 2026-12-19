@@ -4,7 +4,7 @@ import { useActionState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { renameCompany, setActiveCompany, setCompanyActive } from "@/actions/companies";
 import type { ActionState } from "@/types/actions";
-import { confirmAlert, errorAlert, successToast } from "@/lib/alerts";
+import { actionErrorAlert, confirmAlert, successToast } from "@/lib/alerts";
 import { localizeError } from "@/lib/i18n/errors";
 import { formatCurrency } from "@/lib/money/pricing";
 import { translate, type Locale, type TranslateFn } from "@/lib/i18n/translations";
@@ -55,7 +55,7 @@ function CompanyCard({ company, isOpen, t }: { company: CompanySummary; isOpen: 
   function open() {
     startTransition(async () => {
       const result = await setActiveCompany(company.id);
-      if (!result.success) return errorAlert(t, localizeError(t, result.error ?? ""));
+      if (!result.success) return actionErrorAlert(t, result.error);
       router.push("/dashboard");
     });
   }
@@ -68,7 +68,7 @@ function CompanyCard({ company, isOpen, t }: { company: CompanySummary; isOpen: 
     startTransition(async () => {
       const result = await setCompanyActive(company.id, activate);
       if (result.success) successToast(t(activate ? "companies.reactivated" : "companies.deactivated"));
-      else errorAlert(t, localizeError(t, result.error ?? ""));
+      else actionErrorAlert(t, result.error);
     });
   }
 

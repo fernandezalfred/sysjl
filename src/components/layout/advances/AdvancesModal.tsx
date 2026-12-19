@@ -1,15 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, type Ref } from "react";
 import { AdvanceForm } from "@/components/layout/advances/AdvanceForm";
 import { AdvanceList } from "@/components/layout/advances/AdvanceList";
 import { useBackdropClose } from "@/hooks/useBackdropClose";
+import { useFormDialog } from "@/hooks/useFormDialog";
 import type { TranslateFn } from "@/lib/i18n/translations";
 import type { PayAdvanceRow, SellerAdvances } from "@/lib/money/pay-advances";
 
 // What the modal shows: one seller's advances, the form for a new one (seller picked
 // first when opened for a seller), or the form to edit one.
-export type AdvancesModalView =
+type AdvancesModalView =
   | { kind: "list"; userId: string }
   | { kind: "create"; userId?: string }
   | { kind: "edit"; userId: string; advance: PayAdvanceRow };
@@ -27,23 +28,13 @@ interface AdvancesModalProps {
 // The advances modal opened from "Por pagar": a seller's advances ("Adelantos de
 // {name}": date, amount, description, edit / delete, total) and the add / edit form.
 export function AdvancesModal({ sellers, ref, t }: AdvancesModalProps) {
-  const [modal, setModal] = useState<AdvancesModalView | null>(null);
-  const [formKey, setFormKey] = useState(0);
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const { dialogRef, content: modal, setContent: setModal, formKey, open: show, close } = useFormDialog<AdvancesModalView | null>(null);
   const backdropClose = useBackdropClose();
   // Only current sellers can be given a new advance; former ones still show their history.
   const activeSellers = sellers.filter((s) => s.active);
   const modalSeller = modal && modal.kind !== "create" ? sellers.find((s) => s.userId === modal.userId) : undefined;
 
-  const show = useCallback((next: AdvancesModalView) => {
-    setModal(next);
-    setFormKey((key) => key + 1);
-    if (!dialogRef.current?.open) dialogRef.current?.showModal();
-  }, []);
-
   useImperativeHandle(ref, () => ({ show }), [show]);
-
-  const close = useCallback(() => dialogRef.current?.close(), []);
 
   // After adding an advance (or cancelling it) the modal closes: the list only opens
   // from the seller's list icon. After editing one (opened from that list) it goes back
@@ -57,7 +48,7 @@ export function AdvancesModal({ sellers, ref, t }: AdvancesModalProps) {
     const current = modalRef.current;
     if (current?.kind === "edit") setModal({ kind: "list", userId: current.userId });
     else dialogRef.current?.close();
-  }, []);
+  }, [dialogRef, setModal]);
 
   return (
     <dialog

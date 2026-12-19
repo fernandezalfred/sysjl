@@ -1,7 +1,7 @@
 import { bucketKey, type Granularity } from "@/lib/date-buckets";
 import type { DailyRecordRow } from "@/types/daily-records";
 
-export interface UserSalesTotal {
+interface UserSalesTotal {
   userId: string;
   userName: string;
   // Total venta (Bs).
@@ -98,7 +98,7 @@ export function buildLastDayProductSales(
   return { date: anchor, users };
 }
 
-export interface UserTrendSeries {
+interface UserTrendSeries {
   userId: string;
   userName: string;
   // One value per entry in UserTrend.periods; 0 where the user has no record.
@@ -129,7 +129,7 @@ export function buildUserTrend(records: DailyRecordRow[], granularity: Granulari
   return { periods, series };
 }
 
-export interface SalesChartsData {
+interface SalesChartsData {
   userSalesByPeriod: Record<Granularity, UserSalesPeriod> | null;
   lastDayProductSales: { date: string; users: UserProductSales[] } | null;
   userTrends: Record<Granularity, UserTrend>;

@@ -7,7 +7,7 @@ export interface MigrationUser {
   createdAt: Date;
 }
 
-export type MigrationPlan =
+type MigrationPlan =
   | { ok: true; superAdminId: string; promote: boolean; adminIds: string[] }
   | { ok: false; reason: string };
 

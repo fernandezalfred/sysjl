@@ -13,19 +13,26 @@ type PartialDailyRecordRow = Omit<
   "milkMoteRevenue" | "totalRevenue" | "isDailyWinner" | "isDailyLoser" | "winnerMargin" | "lossMargin"
 >;
 
-export function buildDailyRecords(records: SaleRecord[]): DailyRecordRow[] {
+type RevenueRow = Omit<DailyRecordRow, "isDailyWinner" | "isDailyLoser" | "winnerMargin" | "lossMargin">;
+
+function productBreakdown(record: SaleRecord): ProductBreakdown {
+  const sold = record.quantityTaken - record.quantityRemaining;
+  return {
+    taken: record.quantityTaken,
+    remaining: record.quantityRemaining,
+    sold,
+    revenue: sold * record.unitPrice,
+    remainingValue: record.quantityRemaining * record.unitPrice,
+  };
+}
+
+// One row per user per day: their Queso and Yogurt records merged.
+function mergeProductRecords(records: SaleRecord[]): PartialDailyRecordRow[] {
   const rowMap = new Map<string, PartialDailyRecordRow>();
 
   for (const record of records) {
     const key = `${record.date}|${record.userId}`;
-    const sold = record.quantityTaken - record.quantityRemaining;
-    const breakdown: ProductBreakdown = {
-      taken: record.quantityTaken,
-      remaining: record.quantityRemaining,
-      sold,
-      revenue: sold * record.unitPrice,
-      remainingValue: record.quantityRemaining * record.unitPrice,
-    };
+    const breakdown = productBreakdown(record);
     const field = record.product === "QUESO" ? "queso" : "yogurt";
 
     const existing = rowMap.get(key);
@@ -55,54 +62,63 @@ export function buildDailyRecords(records: SaleRecord[]): DailyRecordRow[] {
     });
   }
 
-  const withRevenue = Array.from(rowMap.values()).map((row) => {
-    // Milk + Mote have no dedicated taken/sold inputs; their combined revenue is
-    // the remainder of the user-entered totalSold after Queso's and Yogurt's
-    // own quantity-based revenue is accounted for.
-    const milkMoteRevenue = row.totalSold - row.queso.revenue - row.yogurt.revenue;
-    const totalRevenue =
-      row.queso.revenue +
-      row.queso.remainingValue +
-      row.yogurt.revenue +
-      row.yogurt.remainingValue +
-      milkMoteRevenue;
+  return Array.from(rowMap.values());
+}
 
-    return { ...row, milkMoteRevenue, totalRevenue };
-  });
+function withRevenue(row: PartialDailyRecordRow): RevenueRow {
+  // Milk + Mote have no dedicated taken/sold inputs; their combined revenue is
+  // the remainder of the user-entered totalSold after Queso's and Yogurt's
+  // own quantity-based revenue is accounted for.
+  const milkMoteRevenue = row.totalSold - row.queso.revenue - row.yogurt.revenue;
+  const totalRevenue =
+    row.queso.revenue +
+    row.queso.remainingValue +
+    row.yogurt.revenue +
+    row.yogurt.remainingValue +
+    milkMoteRevenue;
 
-  // The day's winner is whoever has the highest totalRevenue ("value": sold revenue
-  // plus the Bs value of unsold/"left" Queso and Yogurt stock). Ties share the win.
-  // Determined per date, independently of other days.
-  const countByDate = new Map<string, number>();
-  const maxRevenueByDate = new Map<string, number>();
-  for (const row of withRevenue) {
-    countByDate.set(row.date, (countByDate.get(row.date) ?? 0) + 1);
-    const currentMax = maxRevenueByDate.get(row.date);
-    if (currentMax === undefined || row.totalRevenue > currentMax) {
-      maxRevenueByDate.set(row.date, row.totalRevenue);
+  return { ...row, milkMoteRevenue, totalRevenue };
+}
+
+interface DayStanding {
+  count: number;
+  max: number;
+  // The best totalRevenue below the day's highest; undefined when there is no
+  // competitor to compare against (a single record that day, or every record tied).
+  runnerUp?: number;
+}
+
+// The day's winner is whoever has the highest totalRevenue ("value": sold revenue
+// plus the Bs value of unsold/"left" Queso and Yogurt stock). Ties share the win.
+// Determined per date, independently of other days.
+function dayStandings(rows: RevenueRow[]): Map<string, DayStanding> {
+  const byDate = new Map<string, DayStanding>();
+  for (const row of rows) {
+    const day = byDate.get(row.date);
+    if (!day) byDate.set(row.date, { count: 1, max: row.totalRevenue });
+    else {
+      day.count += 1;
+      day.max = Math.max(day.max, row.totalRevenue);
     }
   }
-
-  // How much the winner won by: the gap between the day's highest totalRevenue and
-  // the best non-winning totalRevenue that same day. null when there is no competitor
-  // to compare against (a single record that day, or every record tied for the win).
-  const runnerUpRevenueByDate = new Map<string, number>();
-  for (const row of withRevenue) {
-    const max = maxRevenueByDate.get(row.date)!;
-    if (row.totalRevenue < max) {
-      const currentRunnerUp = runnerUpRevenueByDate.get(row.date);
-      if (currentRunnerUp === undefined || row.totalRevenue > currentRunnerUp) {
-        runnerUpRevenueByDate.set(row.date, row.totalRevenue);
-      }
+  for (const row of rows) {
+    const day = byDate.get(row.date)!;
+    if (row.totalRevenue < day.max && (day.runnerUp === undefined || row.totalRevenue > day.runnerUp)) {
+      day.runnerUp = row.totalRevenue;
     }
   }
+  return byDate;
+}
 
-  const rows: DailyRecordRow[] = withRevenue.map((row) => {
+export function buildDailyRecords(records: SaleRecord[]): DailyRecordRow[] {
+  const revenueRows = mergeProductRecords(records).map(withRevenue);
+  const standings = dayStandings(revenueRows);
+
+  const rows: DailyRecordRow[] = revenueRows.map((row) => {
+    const { count, max, runnerUp } = standings.get(row.date)!;
     // A day needs at least two records to have a winner at all — nothing to compare
     // a lone record against, so it is not marked a winner.
-    const hasCompetitor = countByDate.get(row.date)! > 1;
-    const max = maxRevenueByDate.get(row.date)!;
-    const runnerUp = runnerUpRevenueByDate.get(row.date);
+    const hasCompetitor = count > 1;
     const isDailyWinner = hasCompetitor && row.totalRevenue === max;
     // A loser is anyone below the day's winner.
     const isDailyLoser = hasCompetitor && !isDailyWinner;
@@ -110,6 +126,7 @@ export function buildDailyRecords(records: SaleRecord[]): DailyRecordRow[] {
       ...row,
       isDailyWinner,
       isDailyLoser,
+      // How much the winner won by: the gap to the best non-winning record that day.
       winnerMargin: runnerUp === undefined ? null : max - runnerUp,
       // How far behind the winner a loser ended.
       lossMargin: isDailyLoser ? max - row.totalRevenue : null,

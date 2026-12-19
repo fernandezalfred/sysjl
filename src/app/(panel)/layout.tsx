@@ -4,8 +4,7 @@ import { auth } from "@/auth";
 import { getAccess } from "@/lib/auth/access";
 import { getT } from "@/lib/i18n/server";
 import { prisma } from "@/lib/prisma";
-import { pendingPayBySeller, type SellerPending } from "@/lib/money/seller-pay";
-import { getSellerPayTotals } from "@/lib/money/seller-pay-totals";
+import { getPendingPayBySeller, getSellerPayTotals } from "@/lib/money/seller-pay-totals";
 import { advancesBySeller, type SellerAdvances } from "@/lib/money/pay-advances";
 import { NOT_SETTLED } from "@/lib/pay-advance-filters";
 import { PanelShell, type PanelAccess } from "@/components/layout/PanelShell";
@@ -52,17 +51,6 @@ async function PanelContent({ children }: { children: ReactNode }) {
       {children}
       <Footer t={t} />
     </PanelShell>
-  );
-}
-
-// Admins: what every seller of the company is still owed, for the header's dropdown.
-async function getPendingPayBySeller(companyId: string): Promise<SellerPending[]> {
-  const rows = await prisma.dailyWorkRecord.findMany({
-    where: { companyId },
-    select: { userId: true, totalSold: true, payPaidAt: true, payEnabled: true, payRules: true, payBonus: true, user: { select: { name: true } } },
-  });
-  return pendingPayBySeller(
-    rows.map((r) => ({ userId: r.userId, userName: r.user.name, totalSold: r.totalSold, payPaid: Boolean(r.payPaidAt), payPaidAt: r.payPaidAt, payEnabled: r.payEnabled, payRules: r.payRules, payBonus: r.payBonus })),
   );
 }
 

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { paginate, paginateGroups } from "@/lib/pagination";
 
 // Records shown per page in every paginated list.
-export const RECORDS_PER_PAGE = 10;
+const RECORDS_PER_PAGE = 10;
 
 // Client-side paging over an already-loaded list. The page is clamped on every
 // render, so it stays valid when the list grows or shrinks after a save/delete.

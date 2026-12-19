@@ -4,7 +4,7 @@ import type { GrainProduct, StockPurchaseRow } from "@/types/admin";
 
 export const GRAINS: GrainProduct[] = ["MAIZ_CASCARA", "MAIZ_PELADO", "HABA"];
 
-export type GrainQuantities = Record<GrainProduct, number>;
+type GrainQuantities = Record<GrainProduct, number>;
 
 // One row of the Grains history: every grain purchase of a business day together.
 export interface GrainDay {
@@ -55,7 +55,7 @@ export function groupGrainDays(purchases: StockPurchaseRow[]): GrainDay[] {
   return [...byDay.entries()].map(([date, rows]) => toGrainDay(date, rows)).sort((a, b) => b.date.localeCompare(a.date));
 }
 
-export interface StoredGrainPurchase {
+interface StoredGrainPurchase {
   id: string;
   product: GrainProduct;
   quantity: number;

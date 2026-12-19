@@ -2,7 +2,7 @@ import { buildGrainsShareByDate, type GrainsDeductions, type UnitCosts } from "@
 import { getCurrentPurchaseCosts } from "@/lib/money/product-prices";
 import { getGrainsByDay } from "@/lib/money/stock";
 
-export interface NetProfitInputs {
+interface NetProfitInputs {
   unitCosts: UnitCosts;
   deductions: GrainsDeductions;
 }

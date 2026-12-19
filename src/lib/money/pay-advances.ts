@@ -27,7 +27,7 @@ export interface AdvanceSeller {
   userName: string;
 }
 
-export interface AdvanceInput extends PayAdvanceRow {
+interface AdvanceInput extends PayAdvanceRow {
   userName: string;
 }
 

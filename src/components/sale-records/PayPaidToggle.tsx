@@ -5,8 +5,7 @@ import { setRecordPayPaid } from "@/actions/daily-work-records";
 import { formatShortDate } from "@/lib/dates";
 import { formatCurrency } from "@/lib/money/pricing";
 import { recordPay } from "@/lib/money/seller-pay";
-import { localizeError } from "@/lib/i18n/errors";
-import { confirmAlert, errorAlert, successToast } from "@/lib/alerts";
+import { actionErrorAlert, confirmAlert, successToast } from "@/lib/alerts";
 import type { TranslateFn } from "@/lib/i18n/translations";
 import type { DailyRecordRow } from "@/types/daily-records";
 
@@ -32,7 +31,7 @@ export function PayPaidToggle({ row, t }: PayPaidToggleProps) {
     startTransition(async () => {
       const result = await setRecordPayPaid(row.workRecordId, markPaid);
       if (result.success) successToast(t(markPaid ? "toast.payMarkedPaid" : "toast.payMarkedUnpaid"));
-      else errorAlert(t, localizeError(t, result.error ?? ""));
+      else actionErrorAlert(t, result.error);
     });
   }
 

@@ -1,12 +1,13 @@
 "use client";
 
-import { startTransition, useEffect, useMemo, useOptimistic, useRef, useState, type ReactNode } from "react";
+import { startTransition, useMemo, useOptimistic, useRef, useState, type ReactNode } from "react";
 import { deleteNote, setNoteItemDone, setNotePinned } from "@/actions/notes";
 import { NoteCard } from "@/components/notes/NoteCard";
+import { NotesEmptyState, NotesToolbar } from "@/components/notes/NotesToolbar";
+import { useSlashFocus } from "@/hooks/useSlashFocus";
 import { NoteModal, type NoteModalHandle } from "@/components/notes/NoteModal";
-import { confirmAlert, errorAlert, successToast } from "@/lib/alerts";
+import { actionErrorAlert, confirmAlert, successToast } from "@/lib/alerts";
 import { BUSINESS_TIME_ZONE } from "@/lib/dates";
-import { localizeError } from "@/lib/i18n/errors";
 import { translate, type Locale, type TranslateFn } from "@/lib/i18n/translations";
 import { filterNotes, noteProgress, setItemDone, sortNotes, type NoteItem, type NoteRow } from "@/lib/notes";
 
@@ -22,15 +23,6 @@ function applyChange(notes: NoteRow[], change: OptimisticChange): NoteRow[] {
     if (change.kind === "pin") return { ...note, pinned: change.pinned };
     return { ...note, items: setItemDone(note.items, change.itemId, change.done) };
   });
-}
-
-function SearchIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true" className="h-4 w-4">
-      <circle cx="11" cy="11" r="6.5" />
-      <path d="M20 20l-4-4" />
-    </svg>
-  );
 }
 
 function NoteGrid({ title, notes, render }: { title?: string; notes: NoteRow[]; render: (note: NoteRow) => ReactNode }) {
@@ -62,17 +54,7 @@ export function NotesSection({ notes, locale }: { notes: NoteRow[]; locale: Loca
     [locale],
   );
 
-  // "/" jumps to the search box (unless typing somewhere already).
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      const target = event.target as HTMLElement;
-      if (event.key !== "/" || target.closest("input, textarea, select, dialog[open]")) return;
-      event.preventDefault();
-      searchRef.current?.focus();
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  useSlashFocus(searchRef);
 
   const visible = filterNotes(sortNotes(optimisticNotes), query);
   // Notes whose every task is done move to "Completadas" at the end.
@@ -85,7 +67,7 @@ export function NotesSection({ notes, locale }: { notes: NoteRow[]; locale: Loca
     startTransition(async () => {
       applyOptimistic({ kind: "pin", id: note.id, pinned: !note.pinned });
       const result = await setNotePinned(note.id, !note.pinned);
-      if (!result.success) errorAlert(t, localizeError(t, result.error ?? ""));
+      if (!result.success) actionErrorAlert(t, result.error);
     });
   }
 
@@ -93,7 +75,7 @@ export function NotesSection({ notes, locale }: { notes: NoteRow[]; locale: Loca
     startTransition(async () => {
       applyOptimistic({ kind: "item", id: note.id, itemId: item.id, done: !item.done });
       const result = await setNoteItemDone(note.id, item.id, !item.done);
-      if (!result.success) errorAlert(t, localizeError(t, result.error ?? ""));
+      if (!result.success) actionErrorAlert(t, result.error);
     });
   }
 
@@ -105,7 +87,7 @@ export function NotesSection({ notes, locale }: { notes: NoteRow[]; locale: Loca
       applyOptimistic({ kind: "delete", id: note.id });
       const result = await deleteNote(note.id);
       if (result.success) successToast(t("toast.noteDeleted"));
-      else errorAlert(t, localizeError(t, result.error ?? ""));
+      else actionErrorAlert(t, result.error);
     });
   }
 
@@ -124,51 +106,10 @@ export function NotesSection({ notes, locale }: { notes: NoteRow[]; locale: Loca
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-foreground/40">
-            <SearchIcon />
-          </span>
-          <label htmlFor="notes-search" className="sr-only">
-            {t("notes.search")}
-          </label>
-          <input
-            ref={searchRef}
-            id="notes-search"
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t("notes.searchPlaceholder")}
-            className="min-h-11 w-full rounded-xl border border-foreground/15 bg-background py-2 pr-3 pl-9 text-base shadow-sm placeholder:text-foreground/40 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/30 focus:outline-none sm:text-sm"
-          />
-        </div>
-        <button
-          type="button"
-          onClick={() => modal.current?.show()}
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"
-        >
-          <span aria-hidden="true" className="text-lg leading-none">
-            +
-          </span>
-          {t("notes.new")}
-        </button>
-      </div>
+      <NotesToolbar query={query} onQueryChange={setQuery} onNew={() => modal.current?.show()} searchRef={searchRef} t={t} />
 
       {optimisticNotes.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-foreground/20 px-6 py-16 text-center">
-          <span aria-hidden="true" className="flex h-12 w-12 items-center justify-center rounded-full bg-sky-500/10 text-2xl">
-            📝
-          </span>
-          <p className="text-base font-semibold">{t("notes.emptyTitle")}</p>
-          <p className="max-w-sm text-sm text-foreground/60">{t("notes.emptyText")}</p>
-          <button
-            type="button"
-            onClick={() => modal.current?.show()}
-            className="mt-2 inline-flex min-h-10 items-center rounded-lg bg-foreground px-4 text-sm font-medium text-background hover:opacity-90"
-          >
-            {t("notes.createFirst")}
-          </button>
-        </div>
+        <NotesEmptyState onNew={() => modal.current?.show()} t={t} />
       ) : visible.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-foreground/20 px-6 py-12 text-center text-sm text-foreground/60">
           {t("notes.noResults", { query: query.trim() })}

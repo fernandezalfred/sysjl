@@ -122,6 +122,25 @@ function canChangeRecord(access: Access, record: { userId: string; companyId: st
   return record.companyId === access.companyId && (access.isAdmin || record.userId === access.userId);
 }
 
+// What a new record keeps from the company as it is right now. Sale price and purchase
+// cost are snapshotted once — a later change never rewrites this record's revenue or
+// Neto. Worker pay on or off and the pay rules too: a later change to either never
+// rewrites this day's Pago.
+async function recordSnapshot(companyId: string) {
+  const [prices, company] = await Promise.all([
+    getCurrentProductPrices(companyId),
+    prisma.company.findUnique({ where: { id: companyId }, select: { payWorkers: true, payRules: true } }),
+  ]);
+  return {
+    quesoSalePrice: prices.QUESO.salePrice,
+    yogurtSalePrice: prices.YOGURT.salePrice,
+    quesoPurchaseCost: prices.QUESO.purchaseCost,
+    yogurtPurchaseCost: prices.YOGURT.purchaseCost,
+    payEnabled: company?.payWorkers !== false,
+    payRules: company?.payRules ?? DEFAULT_PAY_RULES,
+  };
+}
+
 export async function createDailyWorkRecord(
   _prevState: ActionState,
   formData: FormData,
@@ -150,17 +169,6 @@ export async function createDailyWorkRecord(
       return { success: false, error: "You already have a record for this date." };
     }
 
-    // Sale price and purchase cost are snapshotted here, once, from whatever the
-    // admin has them set to right now — a later change never rewrites this record's
-    // revenue or Neto.
-    const prices = await getCurrentProductPrices(access.companyId);
-    // Worker pay on or off and the pay rules are snapshotted too: a later change to
-    // either never rewrites this day's Pago.
-    const company = await prisma.company.findUnique({
-      where: { id: access.companyId },
-      select: { payWorkers: true, payRules: true },
-    });
-
     await prisma.dailyWorkRecord.create({
       data: {
         userId,
@@ -173,12 +181,7 @@ export async function createDailyWorkRecord(
         totalSold: parsed.data.totalSold,
         milkLiters: parsed.data.milkLiters,
         milkUnitCost: parsed.data.milkUnitCost,
-        quesoSalePrice: prices.QUESO.salePrice,
-        yogurtSalePrice: prices.YOGURT.salePrice,
-        quesoPurchaseCost: prices.QUESO.purchaseCost,
-        yogurtPurchaseCost: prices.YOGURT.purchaseCost,
-        payEnabled: company?.payWorkers !== false,
-        payRules: company?.payRules ?? DEFAULT_PAY_RULES,
+        ...(await recordSnapshot(access.companyId)),
       },
     });
 

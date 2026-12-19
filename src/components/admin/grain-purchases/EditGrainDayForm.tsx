@@ -8,7 +8,7 @@ import type { GrainProduct } from "@/types/admin";
 import { useSubmitWithoutReset } from "@/hooks/useSubmitWithoutReset";
 import { useSuccessToast } from "@/hooks/useSuccessToast";
 import { localizeError } from "@/lib/i18n/errors";
-import { confirmAlert, errorAlert, successToast } from "@/lib/alerts";
+import { actionErrorAlert, confirmAlert, successToast } from "@/lib/alerts";
 import { todayDateString } from "@/lib/dates";
 import type { GrainCostMap } from "@/lib/grain-costs";
 import { GRAINS, type GrainDay } from "@/lib/grain-days";
@@ -63,7 +63,7 @@ export function EditGrainDayForm({ day, currentCosts, grainLabelKeys, onSaved, o
       onSaved();
       return;
     }
-    errorAlert(t, localizeError(t, result.error ?? ""));
+    actionErrorAlert(t, result.error);
     setIsDeleting(false);
   }
 

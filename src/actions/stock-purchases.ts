@@ -5,7 +5,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { authErrorState, NotAuthorizedError, requireAdminAccess } from "@/lib/auth/access";
 import { businessDayBounds, formatBusinessDateKey, moveToBusinessDay } from "@/lib/dates";
-import { GRAINS, planGrainDayUpdate } from "@/lib/grain-days";
+import { GRAINS, planGrainDayUpdate, type GrainDayUpdatePlan } from "@/lib/grain-days";
 import type { RepeatError } from "@/lib/repeat-purchases";
 import { repeatLastGrainDay } from "@/lib/repeat-grain-day";
 import { getGrainCosts } from "@/lib/money/grain-costs";
@@ -36,6 +36,22 @@ const createSchema = z.object({
   HABA: optionalQuantity,
 });
 
+// The vehicles and each grain's quantity, as the purchase forms send them.
+function grainFields(formData: FormData) {
+  return {
+    vehicles: formData.get("vehicles"),
+    MAIZ_CASCARA: formData.get("MAIZ_CASCARA") ?? "",
+    MAIZ_PELADO: formData.get("MAIZ_PELADO") ?? "",
+    HABA: formData.get("HABA") ?? "",
+  };
+}
+
+// Grain costs feed the Grains page and every Neto on the dashboard.
+function refreshGrains() {
+  revalidatePath("/admin/grains");
+  revalidatePath("/dashboard");
+}
+
 // Records today's purchase of one, two or all three grains at once (the form fills the
 // quantities from the vehicles that went out). Each costs the grain's current price
 // (set at the top of /admin/grains), snapshotted as its unitCost.
@@ -47,10 +63,7 @@ export async function createGrainPurchases(
     const access = await requireAdminAccess("GRAINS");
 
     const parsed = createSchema.safeParse({
-      vehicles: formData.get("vehicles"),
-      MAIZ_CASCARA: formData.get("MAIZ_CASCARA") ?? "",
-      MAIZ_PELADO: formData.get("MAIZ_PELADO") ?? "",
-      HABA: formData.get("HABA") ?? "",
+      ...grainFields(formData),
     });
     if (!parsed.success) return { success: false, error: firstIssue(parsed.error) };
 
@@ -79,15 +92,14 @@ export async function createGrainPurchases(
       })),
     });
 
-    revalidatePath("/admin/grains");
-    revalidatePath("/dashboard");
+    refreshGrains();
     return { success: true };
   } catch (error) {
     return authErrorState(error);
   }
 }
 
-export interface RepeatActionState {
+interface RepeatActionState {
   success: boolean;
   error?: RepeatError | "notAuthorized";
   count?: number;
@@ -103,8 +115,7 @@ export async function repeatLastDayPurchases(): Promise<RepeatActionState> {
     const plan = await repeatLastGrainDay(access.companyId, access.userId);
     if (!plan.ok) return { success: false, error: plan.reason };
 
-    revalidatePath("/admin/grains");
-    revalidatePath("/dashboard");
+    refreshGrains();
     return { success: true, count: plan.purchases.length };
   } catch (error) {
     if (error instanceof NotAuthorizedError) {
@@ -164,6 +175,28 @@ const updateDaySchema = createSchema.extend({
   date: DATE_KEY.refine(NOT_FUTURE, "Date can't be in the future."),
 });
 
+interface GrainDayStamp {
+  vehicles: number;
+  createdAt: Date;
+  companyId: string;
+  createdById: string;
+}
+
+// The writes that leave a day as planned: only the steps with something to do, since
+// MongoDB refuses a createMany of nothing.
+function grainDayWrites(plan: Extract<GrainDayUpdatePlan, { ok: true }>, stamp: GrainDayStamp) {
+  const { vehicles, createdAt, companyId } = stamp;
+  return [
+    ...plan.updates.map(({ id, quantity, unitCost }) =>
+      prisma.stockPurchase.update({ where: { id }, data: { quantity, unitCost, vehicles, createdAt } }),
+    ),
+    ...(plan.deleteIds.length > 0 ? [prisma.stockPurchase.deleteMany({ where: { id: { in: plan.deleteIds }, companyId } })] : []),
+    ...(plan.creates.length > 0
+      ? [prisma.stockPurchase.createMany({ data: plan.creates.map((create) => ({ ...create, ...stamp })) })]
+      : []),
+  ];
+}
+
 // Edits a whole day of the Grains history at once: its date, vehicles and each
 // grain's quartillas (blank or 0 removes that grain). Afterwards the day has one
 // purchase per grain, all sharing one instant (one registration, see dayVehicles).
@@ -173,10 +206,7 @@ export async function updateGrainDay(_prevState: ActionState, formData: FormData
     const parsed = updateDaySchema.safeParse({
       day: formData.get("day"),
       date: formData.get("date"),
-      vehicles: formData.get("vehicles"),
-      MAIZ_CASCARA: formData.get("MAIZ_CASCARA") ?? "",
-      MAIZ_PELADO: formData.get("MAIZ_PELADO") ?? "",
-      HABA: formData.get("HABA") ?? "",
+      ...grainFields(formData),
     });
     if (!parsed.success) return { success: false, error: firstIssue(parsed.error) };
     const { day, date, vehicles, ...entered } = parsed.data;
@@ -207,31 +237,9 @@ export async function updateGrainDay(_prevState: ActionState, formData: FormData
     if (!plan.ok) return { success: false, error: "Set this grain's price first." };
 
     const createdAt = moveToBusinessDay(rows[0].createdAt, date);
-    // Only the steps with something to do: MongoDB refuses a createMany of nothing.
-    await prisma.$transaction([
-      ...plan.updates.map(({ id, quantity, unitCost }) =>
-        prisma.stockPurchase.update({ where: { id }, data: { quantity, unitCost, vehicles, createdAt } }),
-      ),
-      ...(plan.deleteIds.length > 0
-        ? [prisma.stockPurchase.deleteMany({ where: { id: { in: plan.deleteIds }, companyId: access.companyId } })]
-        : []),
-      ...(plan.creates.length > 0
-        ? [
-            prisma.stockPurchase.createMany({
-              data: plan.creates.map((create) => ({
-                ...create,
-                vehicles,
-                createdAt,
-                companyId: access.companyId,
-                createdById: access.userId,
-              })),
-            }),
-          ]
-        : []),
-    ]);
+    await prisma.$transaction(grainDayWrites(plan, { vehicles, createdAt, companyId: access.companyId, createdById: access.userId }));
 
-    revalidatePath("/admin/grains");
-    revalidatePath("/dashboard");
+    refreshGrains();
     return { success: true };
   } catch (error) {
     return authErrorState(error);
@@ -247,8 +255,7 @@ export async function deleteGrainDay(day: string): Promise<ActionState> {
     const { count } = await prisma.stockPurchase.deleteMany({ where: grainDayWhere(access.companyId, day) });
     if (count === 0) return { success: false, error: "Stock purchase not found." };
 
-    revalidatePath("/admin/grains");
-    revalidatePath("/dashboard");
+    refreshGrains();
     return { success: true };
   } catch (error) {
     return authErrorState(error);

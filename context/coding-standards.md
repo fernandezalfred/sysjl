@@ -24,6 +24,16 @@
 - A Server Component can't pass functions to a Client Component: pass the `locale` string and build the translator (`translate`) in the client
 - Client Components must never import a `src/lib` module that imports Prisma (it would bundle `@prisma/client` into the browser). Keep pure logic in Prisma-free files (e.g. `revenue.ts`, `editable-record.ts`)
 
+## Performance (every feature must feel instant)
+
+- No server round trip for what the browser already has: filter, sort, search and switch views on the client from the props (e.g. the worker filter in `DashboardPanel`, notes search); keep the choice in the URL with `history.replaceState` if it should survive a reload
+- Mutations update the screen first: `useOptimistic` for toggles, pins, ticks and deletes (see `NotesSection`); `useTransition` + a disabled button while an action runs
+- Heavy re-renders (charts, long tables) follow a `useDeferredValue` copy of the input so buttons and chips answer at once; `useMemo` derived data that loops over every record
+- Server: independent queries in one `Promise.all`; `select` only the fields used; never a query inside a loop (load once, group in memory); every new filter has a matching `@@index` in `prisma/schema.prisma`
+- Pages stream: data under `<Suspense>` with a skeleton, so the shell paints first (Partial Prerendering)
+- `revalidatePath` only the pages whose data changed
+- Client bundles stay small: no new dependency for what a few lines do; heavy client-only pieces (charts) stay in their own components
+
 ## Tailwind CSS v4
 
 - **Do not** create `tailwind.config.ts` / `tailwind.config.js` (that's v3)
@@ -76,7 +86,7 @@ src/
 - `try/catch` in Server Actions; return `ActionState` (`src/types/actions.ts`), and end with `catch (error) { return authErrorState(error); }`
 - Shared rules live in `src/lib/validation.ts`: check every id with `objectIdSchema` (or `OBJECT_ID`) before querying, including plain arguments like `deleteX(id)`, and check boolean arguments; show `firstIssue(parsed.error)`
 - Forms use `useActionState` + `useSubmitWithoutReset` so fields keep their values when validation fails
-- Popups go through `src/lib/alerts.ts` (SweetAlert2): `confirmAlert` before deleting or changing state (never `window.confirm`), `successToast` after every save/delete (`useSuccessToast` for `useActionState` forms), `errorAlert` when a button action fails
+- Popups go through `src/lib/alerts.ts` (SweetAlert2): `confirmAlert` before deleting or changing state (never `window.confirm`), `successToast` after every save/delete (`useSuccessToast` for `useActionState` forms), `errorAlert` when a button action fails (`actionErrorAlert` for a Server Action's `result.error`)
 - Form validation errors stay inline under the fields; the sale record forms also show them in a popup (`useInvalidFormAlert` for empty/invalid fields, `useErrorAlert` for the action's error)
 
 ## Testing

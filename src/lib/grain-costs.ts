@@ -3,7 +3,7 @@ import type { GrainProduct } from "@/types/admin";
 // The cost per quartilla of each grain; null when it's not known yet.
 export type GrainCostMap = Record<GrainProduct, number | null>;
 
-export interface StoredGrainCosts {
+interface StoredGrainCosts {
   maizPelado?: number | null;
   maizCascara?: number | null;
   haba?: number | null;

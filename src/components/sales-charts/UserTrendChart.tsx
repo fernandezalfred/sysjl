@@ -15,14 +15,14 @@ import { Line } from "react-chartjs-2";
 import { formatCurrency } from "@/lib/money/pricing";
 import { translate, type Locale, type TranslateFn } from "@/lib/i18n/translations";
 import type { Granularity } from "@/lib/date-buckets";
-import { DEFAULT_TREND_LINES, topTrendSeries, type UserTrend } from "@/lib/sales-charts";
+import { topTrendSeries, type UserTrend } from "@/lib/sales-charts";
 import { useIsDarkMode } from "@/hooks/useIsDarkMode";
-import { CHART_COLORS, formatDayLabel, formatMonthLabel, userColor } from "@/components/sales-charts/chart-theme";
+import { CHART_COLORS, periodLabel, userColor } from "@/components/sales-charts/chart-theme";
+import { GranularityToggle } from "@/components/sales-charts/GranularityToggle";
+import { TrendLegend } from "@/components/sales-charts/TrendLegend";
 import { linePointLabels } from "@/components/sales-charts/chart-labels";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend);
-
-const GRANULARITIES: Granularity[] = ["day", "week", "month"];
 
 // On every screen the chart gets at least ~4rem per period (day/week/month) so points
 // and their amount labels don't pile up; when that's wider than the container, the frame
@@ -40,12 +40,6 @@ const CHART_MIN_WIDTH_MAX = "min-w-[128rem]";
 
 function chartMinWidthClass(periodCount: number): string {
   return CHART_MIN_WIDTHS.find((w) => periodCount <= w.maxPeriods)?.className ?? CHART_MIN_WIDTH_MAX;
-}
-
-function periodLabel(period: string, granularity: Granularity, locale: Locale, t: TranslateFn): string {
-  if (granularity === "month") return formatMonthLabel(period, locale);
-  if (granularity === "week") return t("trend.weekOf", { date: formatDayLabel(period, locale) });
-  return formatDayLabel(period, locale);
 }
 
 interface UserTrendChartProps {
@@ -66,7 +60,6 @@ export function UserTrendChart({ trends, locale }: UserTrendChartProps) {
   // Colors follow the name order, so a seller keeps theirs when others are hidden.
   const colorOf = (userId: string) => userColor(Math.max(0, series.findIndex((s) => s.userId === userId)), mode);
   const visibleSeries = series.filter((s) => shown.has(s.userId));
-  const hasMore = series.length > DEFAULT_TREND_LINES;
 
   function toggle(userId: string) {
     const next = new Set(shown);
@@ -112,57 +105,17 @@ export function UserTrendChart({ trends, locale }: UserTrendChartProps) {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="inline-flex self-start rounded-lg border border-foreground/15 p-1">
-        {GRANULARITIES.map((g) => (
-          <button
-            key={g}
-            type="button"
-            aria-pressed={granularity === g}
-            onClick={() => setGranularity(g)}
-            className={`min-h-9 rounded-md px-3 py-1 text-sm sm:min-h-0 ${
-              granularity === g ? "bg-foreground/10 font-medium text-foreground" : "text-foreground/70"
-            }`}
-          >
-            {t(`trend.${g}`)}
-          </button>
-        ))}
-      </div>
+      <GranularityToggle value={granularity} onChange={setGranularity} t={t} className="self-start" />
 
-      {/* The legend switches lines on and off; with many sellers it scrolls. */}
-      <div className="flex flex-col gap-1.5">
-        <ul className="styled-scroll flex max-h-28 flex-wrap gap-x-1 gap-y-1 overflow-y-auto text-xs">
-          {series.map((s) => {
-            const on = shown.has(s.userId);
-            return (
-              <li key={s.userId}>
-                <button
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => toggle(s.userId)}
-                  className={`flex items-center gap-1.5 rounded-md px-2 py-1 hover:bg-foreground/5 sm:px-1.5 sm:py-0.5 ${
-                    on ? "text-foreground/80" : "text-foreground/40 line-through"
-                  }`}
-                >
-                  <svg viewBox="0 0 10 10" aria-hidden="true" className="h-2.5 w-2.5 flex-shrink-0">
-                    <circle cx="5" cy="5" r="5" fill={colorOf(s.userId)} opacity={on ? 1 : 0.35} />
-                  </svg>
-                  {s.userName}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        {hasMore ? (
-          <div className="flex flex-wrap gap-3 text-xs">
-            <button type="button" onClick={() => setPicked(new Set(series.map((s) => s.userId)))} className="text-sky-700 hover:underline dark:text-sky-300">
-              {t("trend.showAll", { count: series.length })}
-            </button>
-            <button type="button" onClick={() => setPicked(null)} className="text-sky-700 hover:underline dark:text-sky-300">
-              {t("trend.showTop", { count: DEFAULT_TREND_LINES })}
-            </button>
-          </div>
-        ) : null}
-      </div>
+      <TrendLegend
+        series={series}
+        shown={shown}
+        colorOf={colorOf}
+        onToggle={toggle}
+        onShowAll={() => setPicked(new Set(series.map((s) => s.userId)))}
+        onShowTop={() => setPicked(null)}
+        t={t}
+      />
 
       <div ref={scrollRef} className="styled-scroll overflow-x-auto overscroll-x-contain pb-2">
         <div className={`h-72 md:h-64 ${chartMinWidthClass(periods.length)}`}>

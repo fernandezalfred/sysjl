@@ -22,7 +22,7 @@ export function formatAmount(value: number): string {
   return formatCurrency(value);
 }
 
-export interface LabelTheme {
+interface LabelTheme {
   ink: string;
   surface: string;
 }

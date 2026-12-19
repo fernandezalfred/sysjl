@@ -164,6 +164,19 @@ export function PanelShell({ access, userName, locale, payTotals, adminPending, 
     role: roleLabel(access.role, t),
   };
 
+  const pay = (
+    <>
+      {payTotals ? <SellerPayBar totals={payTotals} t={t} /> : null}
+      {adminPending ? <AdminPendingPay sellers={adminPending} advances={adminAdvances ?? []} t={t} /> : null}
+    </>
+  );
+  const title = (className: string) => (
+    <>
+      {payTotals ? null : <Breadcrumbs items={breadcrumbs} label={t("sidebar.breadcrumbLabel")} />}
+      <p className={`truncate font-semibold tracking-tight ${className}`}>{greeting}</p>
+    </>
+  );
+
   const sidebar = (onNavigate?: () => void) => (
     <SidebarContent
       groups={groups}
@@ -193,41 +206,19 @@ export function PanelShell({ access, userName, locale, payTotals, adminPending, 
                 <path d="M4 7h16M4 12h16M4 17h16" />
               </svg>
             </button>
-            <div className="min-w-0">
-              {payTotals ? null : <Breadcrumbs items={breadcrumbs} label={t("sidebar.breadcrumbLabel")} />}
-              <p className="truncate text-base font-semibold tracking-tight">{greeting}</p>
-            </div>
+            <div className="min-w-0">{title("text-base")}</div>
           </div>
           <Avatar initials={user.initials} name={user.name} />
         </div>
       </div>
       {payTotals || adminPending ? (
-        <div className="-mt-3 print:hidden lg:hidden">
-          {payTotals ? <SellerPayBar totals={payTotals} t={t} /> : null}
-          {adminPending ? <AdminPendingPay sellers={adminPending} advances={adminAdvances ?? []} t={t} /> : null}
-        </div>
+        <div className="-mt-3 print:hidden lg:hidden">{pay}</div>
       ) : null}
 
       {isNavOpen ? (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <button
-            type="button"
-            aria-label={t("sidebar.closeMenu")}
-            onClick={() => setIsNavOpen(false)}
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-          />
-          <nav className="relative z-50 flex h-full w-72 max-w-[85vw] flex-col bg-background p-4 shadow-2xl">
-            <button
-              type="button"
-              onClick={() => setIsNavOpen(false)}
-              aria-label={t("sidebar.closeMenu")}
-              className="absolute top-4 right-3 flex h-9 w-9 items-center justify-center rounded-lg text-foreground/60 hover:bg-foreground/5 hover:text-foreground"
-            >
-              ✕
-            </button>
-            {sidebar(() => setIsNavOpen(false))}
-          </nav>
-        </div>
+        <PhoneDrawer onClose={() => setIsNavOpen(false)} t={t}>
+          {sidebar(() => setIsNavOpen(false))}
+        </PhoneDrawer>
       ) : null}
 
       {/* Desktop sidebar: a card pinned to the viewport height while the page scrolls. */}
@@ -242,12 +233,8 @@ export function PanelShell({ access, userName, locale, payTotals, adminPending, 
           instead of behind it. */}
       <div className="flex min-w-0 flex-1 flex-col gap-8 [--sticky-offset:var(--phone-bar-height,0px)] lg:[--sticky-offset:5rem]">
         <header className="sticky top-0 z-20 hidden h-20 print:!hidden items-center justify-between gap-6 border-b border-foreground/10 bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:flex">
-          <div className="min-w-0">
-            {payTotals ? null : <Breadcrumbs items={breadcrumbs} label={t("sidebar.breadcrumbLabel")} />}
-            <p className="truncate text-xl font-semibold tracking-tight">{greeting}</p>
-          </div>
-          {payTotals ? <SellerPayBar totals={payTotals} t={t} /> : null}
-          {adminPending ? <AdminPendingPay sellers={adminPending} advances={adminAdvances ?? []} t={t} /> : null}
+          <div className="min-w-0">{title("text-xl")}</div>
+          {pay}
         </header>
         {children}
       </div>
@@ -303,29 +290,61 @@ function SidebarContent({
         ))}
       </div>
 
-      <div className="mt-4 flex flex-col gap-3 border-t border-foreground/10 pt-4">
-        <InstallAppButton t={t} />
-        <div className="flex items-center justify-between px-1">
-          <span className="text-xs font-medium uppercase tracking-wider text-foreground/50">{t("sidebar.language")}</span>
-          <LanguageSwitcher locale={locale} />
+      <SidebarFooter user={user} locale={locale} t={t} />
+    </div>
+  );
+}
+
+// The phone / tablet menu: a drawer over the page with the sidebar in it.
+function PhoneDrawer({ onClose, t, children }: { onClose: () => void; t: TranslateFn; children: ReactNode }) {
+  return (
+    <div className="fixed inset-0 z-40 lg:hidden">
+      <button
+        type="button"
+        aria-label={t("sidebar.closeMenu")}
+        onClick={onClose}
+        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+      />
+      <nav className="relative z-50 flex h-full w-72 max-w-[85vw] flex-col bg-background p-4 shadow-2xl">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t("sidebar.closeMenu")}
+          className="absolute top-4 right-3 flex h-9 w-9 items-center justify-center rounded-lg text-foreground/60 hover:bg-foreground/5 hover:text-foreground"
+        >
+          ✕
+        </button>
+        {children}
+      </nav>
+    </div>
+  );
+}
+
+// Install, language, theme, and the signed-in user with the sign-out button.
+function SidebarFooter({ user, locale, t }: { user: UserInfo; locale: Locale; t: TranslateFn }) {
+  return (
+    <div className="mt-4 flex flex-col gap-3 border-t border-foreground/10 pt-4">
+      <InstallAppButton t={t} />
+      <div className="flex items-center justify-between px-1">
+        <span className="text-xs font-medium uppercase tracking-wider text-foreground/50">{t("sidebar.language")}</span>
+        <LanguageSwitcher locale={locale} />
+      </div>
+      <div className="-my-1 flex items-center justify-between px-1">
+        <span className="text-xs font-medium uppercase tracking-wider text-foreground/50">{t("sidebar.theme")}</span>
+        <ThemeToggle label={t("theme.toggle")} />
+      </div>
+      <div className="flex items-center gap-3 rounded-xl border border-foreground/10 bg-background p-2.5">
+        <Avatar initials={user.initials} name={user.name} />
+        <div className="min-w-0 flex-1 leading-tight">
+          <p className="truncate text-sm font-medium">{user.name}</p>
+          <p className="truncate text-xs text-foreground/60">{user.role}</p>
         </div>
-        <div className="-my-1 flex items-center justify-between px-1">
-          <span className="text-xs font-medium uppercase tracking-wider text-foreground/50">{t("sidebar.theme")}</span>
-          <ThemeToggle label={t("theme.toggle")} />
-        </div>
-        <div className="flex items-center gap-3 rounded-xl border border-foreground/10 bg-background p-2.5">
-          <Avatar initials={user.initials} name={user.name} />
-          <div className="min-w-0 flex-1 leading-tight">
-            <p className="truncate text-sm font-medium">{user.name}</p>
-            <p className="truncate text-xs text-foreground/60">{user.role}</p>
-          </div>
-          <SignOutButton
-            label={t("header.signOut")}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-foreground/60 hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400"
-          >
-            <NavIcon name="signOut" className="h-[18px] w-[18px]" />
-          </SignOutButton>
-        </div>
+        <SignOutButton
+          label={t("header.signOut")}
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-foreground/60 hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400"
+        >
+          <NavIcon name="signOut" className="h-[18px] w-[18px]" />
+        </SignOutButton>
       </div>
     </div>
   );

@@ -42,7 +42,7 @@ export function sellerPay(totalSold: number, rules: SellerPayRules = DEFAULT_PAY
 
 // A sale record as far as pay goes. payEnabled is false only on records created while
 // the company had worker pay off (owner-run); missing means paid.
-export interface PayableRecord {
+interface PayableRecord {
   totalSold: number;
   payEnabled?: boolean | null;
   // The rules snapshotted on the record when it was created; missing on older records.
@@ -51,7 +51,7 @@ export interface PayableRecord {
   payBonus?: number | null;
 }
 
-export function hasPay(record: { payEnabled?: boolean | null }): boolean {
+function hasPay(record: { payEnabled?: boolean | null }): boolean {
   return record.payEnabled !== false;
 }
 
@@ -161,7 +161,7 @@ export function pendingPayBySeller(records: PendingInput[]): SellerPending[] {
 
 // Sample Total venta figures around each threshold and rounding edge (defaults: 2000,
 // 2549, 2550, 3000, 3500), each with its pay under the rules.
-export interface SellerPayExample {
+interface SellerPayExample {
   totalSold: number;
   pay: number;
 }

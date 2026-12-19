@@ -1,6 +1,7 @@
 import Swal, { type SweetAlertOptions } from "sweetalert2";
 import type { TranslateFn } from "@/lib/i18n/translations";
 import { currentTheme } from "@/lib/theme";
+import { localizeError } from "@/lib/i18n/errors";
 
 // SweetAlert2 popups used across the app: confirmations, success toasts and action
 // errors. Client-only (called from event handlers and effects). They follow the OS
@@ -102,6 +103,11 @@ export function errorAlert(t: TranslateFn, message: string): void {
     confirmButtonText: t("alert.ok"),
     customClass: { confirmButton: `${BUTTON} bg-foreground text-background hover:opacity-90` },
   });
+}
+
+// A Server Action's (English) error, shown in the user's language.
+export function actionErrorAlert(t: TranslateFn, error: string | undefined): void {
+  errorAlert(t, localizeError(t, error ?? ""));
 }
 
 interface AmountPromptOptions {

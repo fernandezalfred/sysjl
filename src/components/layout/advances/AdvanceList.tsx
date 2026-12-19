@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import { deletePayAdvance } from "@/actions/pay-advances";
-import { confirmAlert, errorAlert, successToast } from "@/lib/alerts";
+import { actionErrorAlert, confirmAlert, successToast } from "@/lib/alerts";
 import { formatShortDate } from "@/lib/dates";
-import { localizeError } from "@/lib/i18n/errors";
 import type { TranslateFn } from "@/lib/i18n/translations";
 import { formatCurrency } from "@/lib/money/pricing";
 import type { PayAdvanceRow, SellerAdvances } from "@/lib/money/pay-advances";
@@ -27,7 +26,7 @@ export function AdvanceList({ seller, onEdit, t }: AdvanceListProps) {
     const result = await deletePayAdvance(advance.id);
     setDeletingId(null);
     if (result.success) successToast(t("toast.advanceDeleted"));
-    else errorAlert(t, localizeError(t, result.error ?? ""));
+    else actionErrorAlert(t, result.error);
   }
 
   if (seller.advances.length === 0) {

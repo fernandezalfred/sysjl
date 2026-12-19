@@ -6,20 +6,20 @@ import type { GrainProduct } from "@/types/admin";
 // more per quartilla, its share of the money is larger than its share of quartillas.
 export const BS_PER_VEHICLE = 250;
 export const MAX_VEHICLES = 10;
-export const VEHICLE_GRAIN_SHARES: { product: GrainProduct; share: number }[] = [
+const VEHICLE_GRAIN_SHARES: { product: GrainProduct; share: number }[] = [
   { product: "MAIZ_CASCARA", share: 0.6 },
   { product: "MAIZ_PELADO", share: 0.3 },
   { product: "HABA", share: 0.1 },
 ];
 
-export interface VehicleGrainPurchase {
+interface VehicleGrainPurchase {
   product: GrainProduct;
   quantity: number;
   unitCost: number;
   amount: number;
 }
 
-export type VehicleGrainPlan =
+type VehicleGrainPlan =
   | { ok: true; total: number; purchases: VehicleGrainPurchase[] }
   | { ok: false; reason: "missingCosts" };
 
@@ -57,7 +57,7 @@ export interface VehicleRegistration {
 
 // Older days were registered without a vehicle count: under Bs 300 of grains was
 // one vehicle, more was two.
-export const ONE_VEHICLE_MAX_COST = 300;
+const ONE_VEHICLE_MAX_COST = 300;
 
 // How many vehicles a day's grain purchases were for: each registration counted once
 // (not once per grain), purchases without a vehicle count left out; a day where none
@@ -72,7 +72,7 @@ export function dayVehicles(purchases: VehicleRegistration[], totalCost: number)
 }
 
 // A quartilla weighs 2700 g; the purchase form can take either.
-export const GRAMS_PER_QUARTILLA = 2700;
+const GRAMS_PER_QUARTILLA = 2700;
 
 // Typed text → the other unit, as text for the other input ("" when not a number).
 // Quartillas keep 3 decimals (as stored), grams are whole.

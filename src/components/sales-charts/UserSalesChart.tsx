@@ -12,7 +12,7 @@ import {
 } from "chart.js";
 import { Bar } from "react-chartjs-2";
 import { formatCurrency } from "@/lib/money/pricing";
-import { translate, type Locale } from "@/lib/i18n/translations";
+import { translate, type Locale, type TranslateFn } from "@/lib/i18n/translations";
 import type { Granularity } from "@/lib/date-buckets";
 import type { UserSalesPeriod } from "@/lib/sales-charts";
 import { useIsDarkMode } from "@/hooks/useIsDarkMode";
@@ -20,14 +20,12 @@ import {
   CHART_COLORS,
   chartHeightClass,
   chartScrollFrameClass,
-  formatDayLabel,
-  formatMonthLabel,
+  periodLabel,
 } from "@/components/sales-charts/chart-theme";
+import { GranularityToggle } from "@/components/sales-charts/GranularityToggle";
 import { horizontalBarLabels } from "@/components/sales-charts/chart-labels";
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
-
-const GRANULARITIES: Granularity[] = ["day", "week", "month"];
 
 interface UserSalesChartProps {
   periods: Record<Granularity, UserSalesPeriod>;
@@ -38,17 +36,11 @@ interface UserSalesChartProps {
 // day, its week, or its month. Each bar has the user's name and its amount written
 // inside it; the legend names the two colors.
 export function UserSalesChart({ periods, locale }: UserSalesChartProps) {
-  const t = (key: string, vars?: Record<string, string | number>) => translate(locale, key, vars);
+  const t: TranslateFn = (key, vars) => translate(locale, key, vars);
   const [granularity, setGranularity] = useState<Granularity>("day");
   const mode = useIsDarkMode() ? "dark" : "light";
   const { period, users } = periods[granularity];
 
-  const periodLabel =
-    granularity === "month"
-      ? formatMonthLabel(period, locale)
-      : granularity === "week"
-        ? t("trend.weekOf", { date: formatDayLabel(period, locale) })
-        : formatDayLabel(period, locale);
 
   const options: ChartOptions<"bar"> = {
     indexAxis: "y",
@@ -79,22 +71,8 @@ export function UserSalesChart({ periods, locale }: UserSalesChartProps) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="inline-flex rounded-lg border border-foreground/15 p-1">
-          {GRANULARITIES.map((g) => (
-            <button
-              key={g}
-              type="button"
-              aria-pressed={granularity === g}
-              onClick={() => setGranularity(g)}
-              className={`min-h-9 rounded-md px-3 py-1 text-sm sm:min-h-0 ${
-                granularity === g ? "bg-foreground/10 font-medium text-foreground" : "text-foreground/70"
-              }`}
-            >
-              {t(`trend.${g}`)}
-            </button>
-          ))}
-        </div>
-        <p className="text-sm text-foreground/70">{periodLabel}</p>
+        <GranularityToggle value={granularity} onChange={setGranularity} t={t} />
+        <p className="text-sm text-foreground/70">{periodLabel(period, granularity, locale, t)}</p>
       </div>
 
       <div className={chartScrollFrameClass(users.length * 2)}>

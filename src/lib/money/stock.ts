@@ -18,7 +18,7 @@ export async function getLatestUnitCost(product: Product, companyId: string): Pr
   return latest?.unitCost ?? 0;
 }
 
-export interface GrainsByDay {
+interface GrainsByDay {
   // Total grain purchase cost (quantity × unitCost, all three grains) per business day.
   costByDay: Record<string, number>;
   // The vehicles each day's grains were for (the Grains page's "V2"; see dayVehicles).

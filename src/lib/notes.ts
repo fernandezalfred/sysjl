@@ -39,7 +39,7 @@ export function sortNotes(notes: NoteRow[]): NoteRow[] {
   });
 }
 
-export interface NoteProgress {
+interface NoteProgress {
   done: number;
   total: number;
   // Has tasks and every one is done.

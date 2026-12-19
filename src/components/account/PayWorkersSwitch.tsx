@@ -2,8 +2,7 @@
 
 import { useTransition } from "react";
 import { setCompanyPayWorkers } from "@/actions/pay-settings";
-import { confirmAlert, errorAlert, successToast } from "@/lib/alerts";
-import { localizeError } from "@/lib/i18n/errors";
+import { actionErrorAlert, confirmAlert, successToast } from "@/lib/alerts";
 import { translate, type Locale, type TranslateFn } from "@/lib/i18n/translations";
 
 interface PayWorkersSwitchProps {
@@ -25,7 +24,7 @@ export function PayWorkersSwitch({ payWorkers, companyName, locale }: PayWorkers
     startTransition(async () => {
       const result = await setCompanyPayWorkers(next);
       if (result.success) successToast(t(next ? "account.payWorkersTurnedOn" : "account.payWorkersTurnedOff"));
-      else errorAlert(t, localizeError(t, result.error ?? ""));
+      else actionErrorAlert(t, result.error);
     });
   }
 

@@ -4,7 +4,7 @@ export const LOCALES: Locale[] = ["en", "es"];
 export const DEFAULT_LOCALE: Locale = "es";
 export const LOCALE_COOKIE = "locale";
 
-export type TranslateVars = Record<string, string | number>;
+type TranslateVars = Record<string, string | number>;
 export type TranslateFn = (key: string, vars?: TranslateVars) => string;
 
 const en = {
@@ -1210,7 +1210,7 @@ const es: Record<DictionaryKey, string> = {
   "error.nameTooLong": "El nombre es demasiado largo.",
 };
 
-export const dictionaries: Record<Locale, Record<DictionaryKey, string>> = { en, es };
+const dictionaries: Record<Locale, Record<DictionaryKey, string>> = { en, es };
 
 export function translate(locale: Locale, key: string, vars?: TranslateVars): string {
   const dict = dictionaries[locale] as Record<string, string>;

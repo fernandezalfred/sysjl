@@ -15,7 +15,7 @@ This is the common workflow that we will use for every single feature/fix:
 1. **Document** - Document the feature in @context/current-feature.md.
 2. **Branch** - Create new branch for feature, fix, etc
 3. **Implement** - Implement the feature/fix that I create in @context/current-feature.md
-4. **Test** - Verify it works in the browser. Add/update unit tests (Vitest) for any server actions or utilities the change touches, and run `npm test`. Run `npm run build` and fix any errors. (Components are not unit tested — verify those in the browser.)
+4. **Test** - Verify it works in the browser. Add/update unit tests (Vitest) for any server actions or utilities the change touches. While iterating, run only the affected test files and `npx tsc --noEmit`; then run `npm test`, `npm run lint` and `npm run build` once at the end and fix any errors. (Components are not unit tested — verify those in the browser.)
 5. **Iterate** - Iterate and change things if needed
 6. **Commit** - Only after build passes and everything works
 7. **Merge** - Merge to main
@@ -54,6 +54,6 @@ We will create a new branch for every feature/fix. Name branch **feature/[featur
 Review AI-generated code periodically, especially for:
 
 - Security (auth checks, input validation)
-- Performance (unnecessary re-renders, N+1 queries)
+- Performance (the rules in coding-standards.md: no needless round trips, optimistic updates, no N+1 queries, indexes)
 - Logic errors (edge cases)
 - Patterns (matches existing codebase?)

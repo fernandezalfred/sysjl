@@ -1,4 +1,5 @@
-import type { Locale } from "@/lib/i18n/translations";
+import type { Granularity } from "@/lib/date-buckets";
+import type { Locale, TranslateFn } from "@/lib/i18n/translations";
 
 // From the dataviz skill's palette, checked with its validate_palette.js in light and
 // dark. Unsold (red) is stacked directly on top of Queso and Yogurt, so those two
@@ -80,4 +81,11 @@ export function userColor(index: number, mode: "light" | "dark"): string {
   if (index < USER_PALETTE.length) return USER_PALETTE[index][mode];
   const hue = Math.round((index * 137.508) % 360);
   return mode === "dark" ? `hsl(${hue} 65% 62%)` : `hsl(${hue} 70% 42%)`;
+}
+
+// A day, "Semana del …" or a month, as the charts name a period.
+export function periodLabel(period: string, granularity: Granularity, locale: Locale, t: TranslateFn): string {
+  if (granularity === "month") return formatMonthLabel(period, locale);
+  if (granularity === "week") return t("trend.weekOf", { date: formatDayLabel(period, locale) });
+  return formatDayLabel(period, locale);
 }

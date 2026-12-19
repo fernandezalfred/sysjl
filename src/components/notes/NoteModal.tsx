@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useCallback, useImperativeHandle, type Ref } from "react";
 import { NoteForm } from "@/components/notes/NoteForm";
 import { useBackdropClose } from "@/hooks/useBackdropClose";
+import { useFormDialog } from "@/hooks/useFormDialog";
 import type { TranslateFn } from "@/lib/i18n/translations";
 import type { NoteRow } from "@/lib/notes";
 
@@ -19,18 +20,10 @@ interface NoteModalProps {
 }
 
 export function NoteModal({ ref, onDelete, t }: NoteModalProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const backdropClose = useBackdropClose();
   // undefined: closed; null: a new note.
-  const [note, setNote] = useState<NoteRow | null | undefined>(undefined);
-  const [formKey, setFormKey] = useState(0);
-
-  const close = useCallback(() => dialogRef.current?.close(), []);
-  const show = useCallback((next?: NoteRow) => {
-    setNote(next ?? null);
-    setFormKey((key) => key + 1);
-    if (!dialogRef.current?.open) dialogRef.current?.showModal();
-  }, []);
+  const { dialogRef, content: note, setContent: setNote, formKey, open, close } = useFormDialog<NoteRow | null | undefined>(undefined);
+  const show = useCallback((next?: NoteRow) => open(next ?? null), [open]);
 
   useImperativeHandle(ref, () => ({ show, close }), [show, close]);
 

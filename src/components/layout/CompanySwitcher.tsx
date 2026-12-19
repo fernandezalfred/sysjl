@@ -2,8 +2,7 @@
 
 import { useTransition } from "react";
 import { setActiveCompany } from "@/actions/companies";
-import { errorAlert } from "@/lib/alerts";
-import { localizeError } from "@/lib/i18n/errors";
+import { actionErrorAlert } from "@/lib/alerts";
 import type { TranslateFn } from "@/lib/i18n/translations";
 
 export interface CompanyOption {
@@ -27,7 +26,7 @@ export function CompanySwitcher({ companies, activeCompanyId, t }: CompanySwitch
   function handleChange(companyId: string) {
     startTransition(async () => {
       const result = await setActiveCompany(companyId);
-      if (!result.success) errorAlert(t, localizeError(t, result.error ?? ""));
+      if (!result.success) actionErrorAlert(t, result.error);
     });
   }
 

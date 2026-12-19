@@ -34,7 +34,7 @@ export function resolveWorkerFilter(param: string | string[] | undefined, option
   return options.find((option) => option.id === param) ?? null;
 }
 
-export interface WorkerView {
+interface WorkerView {
   records: DailyRecordRow[];
   pay: SellerPayTotals;
 }

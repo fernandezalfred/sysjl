@@ -6,8 +6,7 @@ import { PayBonusMark } from "@/components/sale-records/PayBonusMark";
 import { formatShortDate } from "@/lib/dates";
 import { formatCurrency } from "@/lib/money/pricing";
 import { DEFAULT_PAY_RULES, recordBonus, sellerPay } from "@/lib/money/seller-pay";
-import { localizeError } from "@/lib/i18n/errors";
-import { amountPrompt, errorAlert, successToast } from "@/lib/alerts";
+import { actionErrorAlert, amountPrompt, successToast } from "@/lib/alerts";
 import type { TranslateFn } from "@/lib/i18n/translations";
 import type { DailyRecordRow } from "@/types/daily-records";
 
@@ -43,7 +42,7 @@ export function PayBonusButton({ row, t }: PayBonusButtonProps) {
     startTransition(async () => {
       const result = await setRecordPayBonus(row.workRecordId, amount);
       if (result.success) successToast(t(amount !== 0 ? "toast.bonusSaved" : "toast.bonusRemoved"));
-      else errorAlert(t, localizeError(t, result.error ?? ""));
+      else actionErrorAlert(t, result.error);
     });
   }
 

@@ -11,7 +11,7 @@ import { localizeError } from "@/lib/i18n/errors";
 import { useSuccessToast } from "@/hooks/useSuccessToast";
 import { useErrorAlert } from "@/hooks/useErrorAlert";
 import { useInvalidFormAlert } from "@/hooks/useInvalidFormAlert";
-import { confirmAlert, errorAlert, successToast } from "@/lib/alerts";
+import { actionErrorAlert, confirmAlert, successToast } from "@/lib/alerts";
 
 const initialState: ActionState = { success: false };
 
@@ -106,7 +106,7 @@ export function EditRecordForm({ record, onSaved, onCancel, isAdmin, activeUsers
       onSaved();
       return;
     }
-    errorAlert(t, localizeError(t, result.error ?? ""));
+    actionErrorAlert(t, result.error);
     setIsDeleting(false);
   }
 
